@@ -24,4 +24,21 @@ export const settings = {
     dishesPerRestaurant: 3,
     wordSimilarity: 0.5, // "biriyani" still finds "biryani"
   },
+  agent: {
+    maxSteps: 8, // most rounds of tool use in one reply
+    messagesPerDay: 40, // per user, so one visitor cannot use up the free quota
+    maxMessageLength: 500,
+    historyMessages: 12, // how much of the chat the AI sees again
+    firstWordTimeoutMs: 20_000, // then we try the next provider
+    restMs: 3 * 60_000, // how long a failed provider is left alone
+    // Tried in this order. A provider without a key in .env is skipped.
+    models: [
+      { provider: "gemini", model: "gemini-3.5-flash-lite" },
+      { provider: "groq", model: "openai/gpt-oss-120b" },
+      { provider: "groq", model: "qwen/qwen3.8-27b" },
+      { provider: "groq", model: "openai/gpt-oss-20b" },
+      { provider: "openrouter", model: "openrouter/free" },
+      { provider: "openai", model: "gpt-6-luna" },
+    ],
+  },
 } as const;

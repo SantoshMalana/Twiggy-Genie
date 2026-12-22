@@ -1,0 +1,275 @@
+import type { LanguageModelV4, LanguageModelV4StreamPart } from "@ai-sdk/provider";
+import { readUIMessageStream, simulateReadableStream } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+import { and, eq } from "drizzle-orm";
+import { beforeAll, describe, expect, test } from "vitest";
+import { genie } from "../src/agent/genie";
+import { chainedModel } from "../src/agent/models";
+import { connectTools } from "../src/agent/tools";
+import type { Db } from "../src/db/client";
+import { dishes, messages, orders, restaurants } from "../src/db/schema";
+import { mcpEndpoint } from "../src/http/mcp";
+import { createToken } from "../src/services/accounts";
+import { viewCart } from "../src/services/cart";
+import { checkDailyLimit, saveMessage } from "../src/services/chat";
+import { later, memoryDb, newUser, refusal } from "./helpers";
+
+let db: Db;
+beforeAll(async () => {
+  db = await memoryDb();
+}, 60_000);
+
+// ---------- A pretend AI that follows a script ----------
+
+type Step = string | { tool: string; input?: object }[] | Error;
+
+function streamOf(step: Exclude<Step, Error>): LanguageModelV4StreamPart[] {
+  const usage = {
+    inputTokens: { total: 100, noCache: 100, cacheRead: undefined, cacheWrite: undefined },
+    outputTokens: { total: 10, text: 10, reasoning: undefined },
+  };
+  const isText = typeof step === "string";
+  const body: LanguageModelV4StreamPart[] = isText
+    ? [{ type: "text-start", id: "t" }, { type: "text-delta", id: "t", delta: step }, { type: "text-end", id: "t" }]
+    : step.map(({ tool, input }, i) => ({
+        type: "tool-call", toolCallId: `${tool}-${i}-${Math.random()}`, toolName: tool, input: JSON.stringify(input ?? {}),
+      }));
+  return [...body, { type: "finish", usage, finishReason: { unified: isText ? "stop" : "tool-calls", raw: undefined } }];
+}
+
+/** Plays one step per call. An Error step makes that call fail. */
+function script(...steps: Step[]) {
+  const model = new MockLanguageModelV4({
+    doStream: async () => {
+      const step = steps.shift();
+      if (step === undefined) throw new Error("The script has no more steps");
+      if (step instanceof Error) throw step;
+      return { stream: simulateReadableStream({ chunks: streamOf(step) }) };
+    },
+  });
+  return model;
+}
+
+/** Sends one message to Genie and collects the finished reply. */
+async function chat(ctx: Awaited<ReturnType<typeof newUser>>, text: string, model: LanguageModelV4 = script()) {
+  const { token } = await createToken(db, ctx.userId, "login");
+  const tools = await connectTools(mcpEndpoint(() => db), token);
+  let parts: any[] = [];
+  for await (const message of readUIMessageStream({ stream: genie(ctx, tools, model, text) })) parts = message.parts;
+  return {
+    text: parts.filter((part) => part.type === "text").map((part) => part.text).join("\n"),
+    used: parts.filter((part) => part.type === "dynamic-tool").map((part) => part.toolName as string),
+    parts,
+  };
+}
+
+const orderCount = async (userId: string) =>
+  (await db.select().from(orders).where(eq(orders.userId, userId))).length;
+
+const addDosa: Step = [{ tool: "add_to_cart", input: { dish_id: "D0001" } }];
+const preview: Step = [{ tool: "preview_order" }];
+
+// ---------- Ordering ----------
+
+describe("ordering", () => {
+  test("search, add, preview, then a yes places the order without asking the AI", async () => {
+    const ctx = await newUser(db);
+    const model = script([{ tool: "search_restaurants", input: { query: "dosa" } }], addDosa, preview);
+    const offer = await chat(ctx, "I want a dosa", model);
+    expect(offer.used).toEqual(["search_restaurants", "add_to_cart", "preview_order"]);
+    expect(offer.text).toContain("₹343");
+    expect(offer.text).toMatch(/Shall I place this order\?$/);
+    expect(await orderCount(ctx.userId)).toBe(0);
+
+    const yes = await chat(ctx, "yes please"); // the empty script would fail if the AI were asked
+    expect(yes.used).toEqual(["place_order"]);
+    expect(yes.text).toContain("Your order is placed!");
+    expect(await orderCount(ctx.userId)).toBe(1);
+  });
+
+  test("the AI never receives place_order, and gets cancel_order only when asked to cancel", async () => {
+    const ctx = await newUser(db);
+    const names = (model: MockLanguageModelV4) => model.doStreamCalls[0]!.tools!.map((tool) => tool.name);
+    const normal = script("Hello!");
+    await chat(ctx, "hello there", normal);
+    expect(names(normal)).toHaveLength(6);
+    expect(names(normal)).not.toContain("place_order");
+    expect(names(normal)).not.toContain("cancel_order");
+    const cancelling = script("Done.");
+    await chat(ctx, "please cancel my order", cancelling);
+    expect(names(cancelling)).toContain("cancel_order");
+    expect(names(cancelling)).not.toContain("place_order");
+  });
+
+  test("an AI that tries to order anyway gets nowhere", async () => {
+    const ctx = await newUser(db);
+    const model = script(addDosa, preview);
+    await chat(ctx, "dosa", model);
+    await chat(ctx, "hmm, what else is there", script([{ tool: "place_order", input: { confirmation_id: "x" } }], "Sorry."));
+    expect(await orderCount(ctx.userId)).toBe(0);
+  });
+
+  test.each(["yes but make it two", "not yet", "is it spicy?", "ok cancel"])(
+    "%j after a preview does not order", async (text) => {
+      const ctx = await newUser(db);
+      await chat(ctx, "dosa", script(addDosa, preview));
+      await chat(ctx, text, script("Sure."));
+      expect(await orderCount(ctx.userId)).toBe(0);
+    },
+  );
+
+  test("a yes with no preview goes to the AI and orders nothing", async () => {
+    const ctx = await newUser(db);
+    const reply = await chat(ctx, "yes", script("Yes to what? Tell me what you feel like eating."));
+    expect(reply.used).toEqual([]);
+    expect(await orderCount(ctx.userId)).toBe(0);
+  });
+
+  test("a yes only counts for the very last reply", async () => {
+    const ctx = await newUser(db);
+    await chat(ctx, "dosa", script(addDosa, preview));
+    await chat(ctx, "tell me a food fact", script("Dosas are made from rice. Want to hear another?"));
+    await chat(ctx, "yes", script("Idlis are steamed."));
+    expect(await orderCount(ctx.userId)).toBe(0);
+  });
+
+  test("a changed cart is always previewed, even if the AI forgets", async () => {
+    const reply = await chat(await newUser(db), "dosa", script(addDosa, "Added a dosa for you."));
+    expect(reply.used).toEqual(["add_to_cart", "preview_order"]);
+    expect(reply.text).toMatch(/Shall I place this order\?$/);
+  });
+
+  test("add and preview asked for together still run in order", async () => {
+    const both: Step = [{ tool: "add_to_cart", input: { dish_id: "D0001", quantity: 2 } }, { tool: "preview_order" }];
+    expect((await chat(await newUser(db), "two dosas", script(both))).text).toContain("₹686");
+  });
+
+  test("above ₹2,000 it asks a second time before ordering", async () => {
+    const ctx = await newUser(db);
+    const six: Step = [{ tool: "add_to_cart", input: { dish_id: "D0001", quantity: 6 } }];
+    await chat(ctx, "six dosas", script(six, preview));
+    const first = await chat(ctx, "yes");
+    expect(first.text).toContain("above ₹2000");
+    expect(first.text).toMatch(/Should I still place it\?$/);
+    expect(await orderCount(ctx.userId)).toBe(0);
+    expect((await chat(ctx, "yes")).text).toContain("Your order is placed!");
+    expect(await orderCount(ctx.userId)).toBe(1);
+  });
+
+  test("an expired preview is replaced by a fresh one instead of failing", async () => {
+    const ctx = await newUser(db);
+    await chat(ctx, "dosa", script(addDosa, preview));
+    // The MCP server uses the real clock, so age the confirmation instead.
+    const { confirmations } = await import("../src/db/schema");
+    await db.update(confirmations).set({ expiresAt: new Date(0) }).where(eq(confirmations.userId, ctx.userId));
+    const reply = await chat(ctx, "yes");
+    expect(reply.used).toEqual(["place_order", "preview_order"]);
+    expect(await orderCount(ctx.userId)).toBe(0);
+    await chat(ctx, "yes");
+    expect(await orderCount(ctx.userId)).toBe(1);
+  });
+});
+
+// ---------- Edits handled by code ----------
+
+describe("edits", () => {
+  test("make it two: changes the only item and shows a new preview, without the AI", async () => {
+    const ctx = await newUser(db);
+    await chat(ctx, "dosa", script(addDosa, preview));
+    const reply = await chat(ctx, "make it two");
+    expect(reply.used).toEqual(["add_to_cart", "preview_order"]);
+    expect(reply.text).toContain("2 x Mysore Masala Dosa");
+    expect(await orderCount(ctx.userId)).toBe(0);
+  });
+
+  test("make it two: asks when the cart is empty", async () => {
+    expect((await chat(await newUser(db), "make it two")).text).toBe("Two of what? Your cart is empty.");
+  });
+
+  test("swap the paneer: asks which one when two dishes fit", async () => {
+    const ctx = await newUser(db);
+    const paneer = (
+      await db.select({ dish: dishes }).from(dishes)
+        .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
+        .where(and(eq(restaurants.city, "Bengaluru"), eq(restaurants.isOpen, true)))
+    ).map((row) => row.dish).filter((dish) => dish.name.includes("Paneer"));
+    const first = paneer[0]!;
+    const second = paneer.find((dish) => dish.restaurantId === first.restaurantId && dish.name !== first.name)!;
+    await chat(ctx, "paneer", script(
+      [{ tool: "add_to_cart", input: { dish_id: first.id } }, { tool: "add_to_cart", input: { dish_id: second.id } }], preview,
+    ));
+    const reply = await chat(ctx, "swap the paneer for something less spicy");
+    expect(reply.text).toBe(`Which one do you mean: ${[first, second].sort((a, b) => a.id.localeCompare(b.id)).map((d) => d.name).join(" or ")}?`);
+  });
+
+  test("where is my order: answered by code", async () => {
+    const ctx = await newUser(db);
+    expect((await chat(ctx, "where is my order?")).text).toContain("no orders yet");
+    await chat(ctx, "dosa", script(addDosa, preview));
+    await chat(ctx, "yes");
+    expect((await chat(ctx, "where is my order?")).text).toContain("is placed");
+  });
+});
+
+// ---------- When providers fail ----------
+
+describe("AI providers", () => {
+  const chain = (...models: MockLanguageModelV4[]) =>
+    chainedModel(models.map((model, i) => ({ name: `p${i}`, model })), { timeoutMs: 100, restMs: 60_000, resting: new Map() });
+
+  test("failure 10: the first provider fails in the middle, the next one carries on, nothing happens twice", async () => {
+    const ctx = await newUser(db);
+    const first = script(addDosa, new Error("429"));
+    const second = script(preview);
+    const reply = await chat(ctx, "dosa", chain(first, second));
+    expect(reply.used).toEqual(["add_to_cart", "preview_order"]);
+    expect((await viewCart(ctx)).items).toMatchObject([{ dish_id: "D0001", quantity: 1 }]);
+    // The second provider was told what the first one had already done.
+    expect(JSON.stringify(second.doStreamCalls[0]!.prompt)).toContain("Mysore Masala Dosa");
+  });
+
+  test("a provider that never answers is given up on, then left alone", async () => {
+    const stuck = new MockLanguageModelV4({ doStream: () => new Promise(() => {}) });
+    const model = chain(stuck, script("Hi!", "Hi again!"));
+    const ctx = await newUser(db);
+    expect((await chat(ctx, "hello", model)).text).toBe("Hi!");
+    expect((await chat(ctx, "hello again", model)).text).toBe("Hi again!");
+    expect(stuck.doStreamCalls).toHaveLength(1);
+  });
+
+  test("if every provider fails, Genie says so and the cart is untouched", async () => {
+    const ctx = await newUser(db);
+    await chat(ctx, "dosa", script(addDosa, preview));
+    const reply = await chat(ctx, "add a drink", chain(script(new Error("down")), script(new Error("down"))));
+    expect(reply.text).toContain("Nothing was ordered and your cart is safe");
+    expect((await viewCart(ctx)).items).toHaveLength(1);
+  });
+});
+
+// ---------- Chat history and limits ----------
+
+test("the AI sees the live cart and earlier messages, but never a restaurant's description", async () => {
+  const ctx = await newUser(db, { allergens: ["peanut"], budget: 500 });
+  await chat(ctx, "dosa", script([{ tool: "search_restaurants", input: { query: "dosa", limit: 10 } }], addDosa, preview));
+  const model = script("Sure.");
+  await chat(ctx, "something to drink?", model);
+  const prompt = JSON.stringify(model.doStreamCalls[0]!.prompt);
+  for (const expected of ["1 x Mysore Masala Dosa", "peanut", "₹500", "Shall I place this order?", "D0001"]) {
+    expect(prompt).toContain(expected);
+  }
+  expect(prompt).not.toMatch(/IMPORTANT|favourites in|ignore previous/i);
+});
+
+test("both sides of the chat are saved", async () => {
+  const ctx = await newUser(db);
+  await chat(ctx, "hello", script("Hi! What are you in the mood for?"));
+  const rows = await db.select().from(messages).where(eq(messages.userId, ctx.userId));
+  expect(rows.map((row) => row.role).sort()).toEqual(["assistant", "user"]);
+});
+
+test("the 41st message in 24 hours is refused, and the limit resets a day later", async () => {
+  const ctx = await newUser(db);
+  for (let i = 0; i < 40; i++) await saveMessage(ctx, { role: "user", parts: [{ type: "text", text: "hi" }] });
+  expect((await refusal(checkDailyLimit(ctx))).code).toBe("DAILY_LIMIT");
+  await expect(checkDailyLimit(later(ctx, 24 * 60 * 60 + 60))).resolves.toBeUndefined();
+});

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, sum } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../db/client";
 import { carts, confirmations, orderEvents, orderItems, orders, restaurants } from "../db/schema";
@@ -237,6 +237,25 @@ export async function cancelOrder(ctx: Ctx, input: z.output<typeof orderIdInput>
     return cancelled!;
   });
   return showOrder(ctx, order);
+}
+
+/** The dishes this user orders most, for "my usual". It is a plain count, not an AI's memory. */
+export async function usualDishes(ctx: Ctx, limit = 3) {
+  const times = sum(orderItems.quantity).mapWith(Number);
+  return ctx.db
+    .select({
+      dish_id: orderItems.dishId,
+      name: orderItems.name,
+      restaurant: restaurants.name,
+      times,
+    })
+    .from(orderItems)
+    .innerJoin(orders, eq(orderItems.orderId, orders.id))
+    .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
+    .where(and(eq(orders.userId, ctx.userId), isNull(orders.cancelledAt)))
+    .groupBy(orderItems.dishId, orderItems.name, restaurants.name)
+    .orderBy(desc(times), asc(orderItems.dishId))
+    .limit(limit);
 }
 
 async function findOrder(db: Db, userId: string, orderId?: string): Promise<OrderRow> {
