@@ -2,6 +2,8 @@
 
 Order food from any AI assistant, over MCP. Built for India AI Open 2026, Round 2 (AI Engineer, Build).
 
+**Try it: https://twiggy-genie-mu-ten.vercel.app.** Fill in the sentence and press "Start ordering". You need no account.
+
 > Work in progress. This file is updated as each part is finished.
 
 ## Status
@@ -14,7 +16,7 @@ Order food from any AI assistant, over MCP. Built for India AI Open 2026, Round 
 | Commerce API and order simulator | Done |
 | MCP server | Done |
 | Genie agent and chat API | Done |
-| Genie web page | Not started |
+| Genie web page: chat, live bill, menu, order tracking | Done |
 | Evals | Not started |
 
 ## Run it
@@ -48,10 +50,10 @@ Genie, the chat agent, also needs at least one AI key in `.env`: `GEMINI_API_KEY
 
 The MCP endpoint is `/mcp`. It needs a bearer token, and each token belongs to one user.
 
-**1. Get a test token.** This makes a new user with the profile you send. Use your live link instead of `localhost` once it is deployed.
+**1. Get a test token.** This makes a new user with the profile you send. To test your own copy, replace the address with `http://localhost:3000`. On the web page, "Use in Claude" makes a token for your own account.
 
 ```bash
-curl -X POST http://localhost:3000/api/eval/token \
+curl -X POST https://twiggy-genie-mu-ten.vercel.app/api/eval/token \
   -H "content-type: application/json" \
   -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
 ```
@@ -63,7 +65,7 @@ curl -X POST http://localhost:3000/api/eval/token \
 MCP Inspector:
 
 ```bash
-npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http \
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-mu-ten.vercel.app/mcp --transport http \
   --header "Authorization: Bearer YOUR_TOKEN" --method tools/list
 ```
 
@@ -73,7 +75,7 @@ Cursor, in `.cursor/mcp.json`:
 {
   "mcpServers": {
     "twiggy": {
-      "url": "http://localhost:3000/mcp",
+      "url": "https://twiggy-genie-mu-ten.vercel.app/mcp",
       "headers": { "Authorization": "Bearer YOUR_TOKEN" }
     }
   }
@@ -87,7 +89,7 @@ Claude Desktop, in `claude_desktop_config.json`. It uses the `mcp-remote` bridge
   "mcpServers": {
     "twiggy": {
       "command": "npx",
-      "args": ["mcp-remote", "http://localhost:3000/mcp", "--header", "Authorization:${AUTH_HEADER}"],
+      "args": ["mcp-remote", "https://twiggy-genie-mu-ten.vercel.app/mcp", "--header", "Authorization:${AUTH_HEADER}"],
       "env": { "AUTH_HEADER": "Bearer YOUR_TOKEN" }
     }
   }
@@ -128,11 +130,14 @@ A refusal always has a `code`, a `message` for people and a `next_step` for the 
 | `src/services/orders.ts` | Preview, place, track and cancel |
 | `src/agent/understand.ts` | Reads a clear yes, "make it two" and unclear requests, without AI |
 | `src/agent/genie.ts` | Answers one chat message. The AI is never given `place_order` |
+| `src/agent/waiting.ts` | Decides whether a "yes" may place an order. The page and the server share it |
 | `src/agent/models.ts` | Switches between AI providers |
 | `src/agent/prompt.ts` | What the AI is told |
 | `src/mcp/server.ts` | The eight MCP tools. Each one only calls a service |
 | `src/http/` | Checks tokens and turns refusals into HTTP answers |
-| `app/` | The web routes |
+| `src/http/order-events.ts` | Sends each new order status to the page |
+| `app/api/`, `app/mcp/` | The web routes |
+| `app/_ui/` | The page: `start` is the first screen, `shop` holds chat, menu and bill |
 | `src/db/schema.ts` | The 12 tables and the rules Postgres enforces |
 | `src/db/seed.ts` | Loads the dataset into the database |
 
@@ -149,3 +154,4 @@ A refusal always has a `code`, a `message` for people and a `next_step` for the 
 | Date | Tool | What it was used for |
 | --- | --- | --- |
 | 22 Dec 2026 | Claude | Architecture, dataset analysis, and first version of the database, safety rules, services, web API, MCP server, chat agent and tests |
+| 23 Dec 2026 | Claude | First version of the web page, guest login and live order tracking |

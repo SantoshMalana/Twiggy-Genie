@@ -1,0 +1,218 @@
+/*
+  The look: food is served on a banana leaf. Deep leaf green is the table, the
+  bill is white paper, and turmeric yellow marks the one thing to press next.
+  Both typefaces are by Ek Type in Mumbai, and Mukta also covers Devanagari.
+*/
+:root {
+  --leaf: #0f5132;
+  --leaf-light: #17693f;
+  --table: #e6f0e4;
+  --paper: #ffffff;
+  --ink: #10291b;
+  --quiet: #50655a;
+  --line: #bfd1c2;
+  --turmeric: #f7b801;
+  --chilli: #a92314;
+
+  --display: "Baloo 2 Variable", "Baloo 2", system-ui, sans-serif;
+  --text: "Mukta", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; }
+html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+body { font: 400 1.0625rem/1.5 var(--text); color: var(--ink); background: var(--table); }
+h1, h2, h3 { font-family: var(--display); line-height: 1.15; font-weight: 700; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; }
+button:disabled { cursor: default; opacity: 0.55; }
+ul, ol { list-style: none; padding: 0; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--turmeric); outline-offset: 2px; border-radius: 4px; }
+
+/* ---------- Shared pieces ---------- */
+
+.go {
+  background: var(--turmeric); color: var(--ink); font-weight: 600;
+  padding: 0.65rem 1.25rem; border-radius: 0.5rem; min-height: 2.75rem;
+}
+.go:hover:not(:disabled) { background: #ffca2e; }
+.review { background: var(--leaf); color: #fff; font-weight: 600; padding: 0.65rem 1.25rem; border-radius: 0.5rem; min-height: 2.75rem; }
+.review:hover:not(:disabled) { background: var(--leaf-light); }
+.plain { padding: 0.65rem 1rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--paper); min-height: 2.75rem; }
+.link { text-decoration: underline; text-underline-offset: 0.2em; min-height: 2rem; }
+.quiet { color: var(--quiet); }
+.refused { color: var(--chilli); }
+.problem { background: #fbe9e6; color: var(--chilli); padding: 0.6rem 0.9rem; border-radius: 0.5rem; }
+.amount { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+
+.mark { width: 1rem; height: 1rem; flex: none; }
+.mark-veg { color: #138a3d; }
+.mark-egg { color: #b77900; }
+.mark-nonveg { color: #8f3a1c; }
+.spice { display: inline-flex; gap: 2px; vertical-align: middle; }
+.spice i { width: 0.55rem; height: 0.3rem; border-radius: 1px; background: var(--line); }
+.spice i.on { background: var(--chilli); }
+
+/* ---------- Start: one sentence on a banana leaf ---------- */
+
+.start {
+  --edge: clamp(1.25rem, 5vw, 4.5rem);
+  min-height: 100svh; display: grid; grid-template-rows: auto 1fr auto; color: #fff;
+  background: repeating-linear-gradient(112deg, transparent 0 26px, rgb(255 255 255 / 0.05) 26px 28px), var(--leaf);
+}
+.start header { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem 1rem; flex-wrap: wrap; padding: 1.75rem var(--edge); }
+.start h1 { font-size: 1.6rem; }
+.start nav { display: flex; gap: 1.25rem; }
+.start section { align-self: center; display: grid; gap: 1.75rem; justify-items: start; padding: 1rem var(--edge) 2.5rem; }
+/* The midrib of the leaf. The veins change direction below it. */
+.start footer {
+  border-top: 5px solid #3a9462; padding: 1.75rem var(--edge) 2.25rem; color: #dcecdf;
+  background: repeating-linear-gradient(68deg, transparent 0 26px, rgb(255 255 255 / 0.05) 26px 28px), var(--leaf);
+}
+.start footer p { max-width: 42rem; }
+
+.sentence { display: grid; gap: 1.75rem; justify-items: start; }
+.sentence p { font: 600 clamp(1.8rem, 4.4vw, 3.5rem) / 1.5 var(--display); max-width: 20em; text-wrap: pretty; }
+.sentence select, .sentence p input {
+  font: inherit; line-height: 1.2; height: 1.32em; color: var(--turmeric); background: transparent;
+  border: 0; border-bottom: 3px solid currentColor; border-radius: 0; padding: 0; max-width: 100%;
+  field-sizing: content;
+}
+.sentence select { appearance: none; cursor: pointer; }
+.sentence select option { color: var(--ink); background: #fff; font: 400 1rem var(--text); }
+.sentence input::placeholder { color: inherit; opacity: 0.8; }
+.sentence .money { white-space: nowrap; color: var(--turmeric); }
+.start .go { font-size: 1.2rem; padding: 0.75rem 1.75rem; }
+
+.account { display: flex; flex-wrap: wrap; gap: 1rem; }
+.account label, .address { display: grid; gap: 0.25rem; }
+.account input { background: #fff; color: var(--ink); border: 0; border-radius: 0.5rem; padding: 0.6rem 0.8rem; width: min(18rem, 80vw); }
+
+/* ---------- Shop ---------- */
+
+.shop {
+  height: 100svh; display: grid; grid-template: "bar bar" auto "main bill" minmax(0, 1fr) / minmax(0, 1fr) 23rem;
+}
+.bar {
+  grid-area: bar; display: flex; align-items: center; gap: 0.75rem 1.5rem; flex-wrap: wrap;
+  padding: 0.6rem clamp(1rem, 3vw, 2rem); background: var(--leaf); color: #fff;
+}
+.bar h1 { font-size: 1.35rem; }
+.where { border-bottom: 2px solid var(--turmeric); line-height: 1.3; }
+.bar nav { display: flex; background: var(--leaf-light); border-radius: 0.5rem; padding: 3px; }
+.bar nav button { padding: 0.3rem 0.9rem; border-radius: 0.35rem; min-height: 2.25rem; }
+.bar nav button[aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 600; }
+.more { margin-left: auto; display: flex; gap: 1.25rem; }
+
+.shop > main { grid-area: main; min-height: 0; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+.shop > main > .problem { margin: 0.75rem clamp(1rem, 3vw, 2rem) 0; }
+.shop > main > div, .browse { grid-row: 2; min-height: 0; }
+
+/* ---------- Chat ---------- */
+
+.chat { height: 100%; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+.messages { overflow-y: auto; padding: 1.5rem clamp(1rem, 3vw, 2rem); display: flex; flex-direction: column; gap: 1.25rem; }
+.message { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.6rem; max-width: 40rem; justify-items: start; }
+.message p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.message.user { align-self: flex-end; background: var(--leaf); color: #fff; padding: 0.5rem 1rem; border-radius: 1rem 1rem 0.25rem 1rem; }
+.message.assistant { font-size: 1.125rem; width: 100%; }
+.answers { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.thinking { color: var(--quiet); }
+.thinking::after { content: ""; animation: dots 1.2s steps(4) infinite; }
+@keyframes dots { 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+
+.ideas { margin: auto 0; display: grid; gap: 0.6rem; justify-items: start; }
+.ideas h2 { font-size: clamp(1.6rem, 3.5vw, 2.4rem); margin-bottom: 0.5rem; }
+.ideas button { text-align: left; background: var(--paper); padding: 0.65rem 1rem; border-radius: 1rem 1rem 1rem 0.25rem; min-height: 2.75rem; }
+.ideas button:hover { background: #fff8df; }
+
+.composer { display: flex; gap: 0.6rem; padding: 0.9rem clamp(1rem, 3vw, 2rem); border-top: 1px solid var(--line); }
+.composer input { flex: 1; min-width: 0; padding: 0.65rem 1rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--paper); }
+
+/* What Genie did, one line per step */
+.tool { font-size: 0.95rem; color: var(--quiet); max-width: 100%; }
+.tool summary { cursor: pointer; list-style: none; display: flex; gap: 0.5rem; align-items: baseline; }
+.tool summary::-webkit-details-marker { display: none; }
+.tool summary::before { content: ""; flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--leaf-light); }
+.tool-running summary::before { background: transparent; border: 2px solid var(--turmeric); }
+.tool-refused, .tool-refused summary { color: var(--chilli); }
+.tool-refused summary::before { background: var(--chilli); border-radius: 1px; }
+pre { font: 0.85rem/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tool pre { margin: 0.4rem 0 0 1.05rem; padding: 0.6rem 0.8rem; background: var(--paper); border-radius: 0.4rem; color: var(--ink); }
+
+/* ---------- Dishes ---------- */
+
+.results, .place { width: 100%; }
+.dish { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 0.75rem; align-items: center; padding: 0.55rem 0; border-bottom: 1px solid var(--line); font-size: 1.0625rem; }
+.dish small { display: flex; gap: 0.6rem; align-items: center; font-size: 0.9rem; }
+.add { border: 1.5px solid var(--leaf); color: var(--leaf); font-weight: 600; border-radius: 0.4rem; padding: 0.25rem 0.9rem; min-height: 2.25rem; }
+.add:hover:not(:disabled) { background: var(--leaf); color: #fff; }
+
+.browse { overflow-y: auto; padding: 1.5rem clamp(1rem, 3vw, 2rem); display: grid; gap: 1.5rem; align-content: start; }
+.filters { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; align-items: center; }
+.filters input[type="search"] { flex: 1 1 16rem; padding: 0.65rem 1rem; border: 1px solid var(--line); border-radius: 0.5rem; background: var(--paper); }
+.filters label { display: flex; gap: 0.4rem; align-items: center; min-height: 2.25rem; }
+.filters input[type="checkbox"] { accent-color: var(--leaf); width: 1.1rem; height: 1.1rem; }
+.place h3 { font-size: 1.3rem; }
+.empty { display: grid; gap: 0.75rem; }
+
+/* ---------- The bill ---------- */
+
+.bill {
+  grid-area: bill; align-self: start; margin: 1.5rem clamp(1rem, 2vw, 1.5rem) 0 0; max-height: calc(100% - 3rem); overflow-y: auto;
+  background: var(--paper); padding: 1.4rem 1.4rem 2rem; display: grid; gap: 0.9rem;
+  /* Torn along the bottom, like paper from a billing machine. */
+  --tooth: 10px;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--tooth)) 100%;
+}
+.bill h2 { font-size: 1.35rem; }
+.bill li { display: grid; grid-template: "name amount" auto "stepper ." auto / minmax(0, 1fr) auto; gap: 0.3rem 1rem; padding: 0.6rem 0; border-top: 1px dashed var(--line); }
+.bill .name { grid-area: name; }
+.bill .amount { grid-area: amount; }
+.stepper { grid-area: stepper; display: flex; align-items: center; gap: 0.25rem; }
+.stepper button { width: 2.25rem; height: 2.25rem; font-size: 1.3rem; line-height: 1; border: 1px solid var(--line); border-radius: 0.4rem; }
+.stepper b { min-width: 2ch; text-align: center; font-variant-numeric: tabular-nums; }
+.total { display: flex; justify-content: space-between; font: 700 1.5rem/1.2 var(--display); border-top: 2px solid var(--ink); padding-top: 0.6rem; font-variant-numeric: tabular-nums; }
+.checks { font-size: 0.95rem; color: var(--quiet); }
+
+/* ---------- A placed order ---------- */
+
+.order { background: var(--paper); padding: 1.1rem 1.25rem; border-left: 6px solid var(--leaf); width: 100%; display: grid; gap: 0.6rem; justify-items: start; }
+.order ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; gap: 4px; }
+.order li { font-size: 0.95rem; color: var(--quiet); border-top: 5px solid var(--line); padding-top: 0.35rem; transition: border-color 0.4s; }
+.order li.reached { border-color: var(--leaf-light); color: var(--ink); }
+.order li[aria-current] { font-weight: 600; border-color: var(--turmeric); }
+
+/* ---------- Dialogs ---------- */
+
+dialog { margin: auto; border: 0; border-radius: 0.75rem; padding: 1.5rem; width: min(38rem, calc(100vw - 2rem)); color: var(--ink); }
+dialog::backdrop { background: rgb(15 81 50 / 0.55); }
+dialog[open] { display: grid; gap: 1.1rem; justify-items: start; }
+dialog header { display: flex; justify-content: space-between; gap: 1rem; width: 100%; align-items: baseline; }
+dialog .sentence p { font-size: 1.5rem; }
+dialog .sentence select, dialog .sentence p input, dialog .sentence .money { color: var(--leaf-light); }
+.address { width: 100%; }
+.address input { padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 0.5rem; }
+.config { background: var(--table); padding: 0.9rem; border-radius: 0.5rem; width: 100%; max-height: 40vh; overflow: auto; }
+
+/* ---------- Phones ---------- */
+
+@media (max-width: 56rem) {
+  .shop { grid-template: "bar" auto "main" minmax(0, 1fr) "bill" auto / minmax(0, 1fr); }
+  .bar { gap: 0.4rem 1rem; }
+  .bar nav { order: 5; width: 100%; }
+  .bar nav button { flex: 1; }
+  .where { order: 4; font-size: 0.95rem; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bill { margin: 0; max-height: none; padding: 0.6rem 1rem 0.8rem; gap: 0.4rem 1rem; mask: none; border-top: 2px dashed var(--line); grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .bill ul { grid-column: 1 / -1; max-height: 6.6rem; overflow-y: auto; }
+  .bill .refused { grid-column: 1 / -1; font-size: 0.95rem; }
+  .bill .total { border: 0; padding: 0; justify-content: start; gap: 0.6rem; }
+  .bill:not(:has(li)) { display: none; }
+  .bill h2, .checks { display: none; }
+  .bill li { grid-template: "name stepper amount" auto / minmax(0, 1fr) auto auto; align-items: center; padding: 0.3rem 0; border: 0; }
+  .order li { font-size: 0.8rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation: none !important; transition: none !important; }
+}
