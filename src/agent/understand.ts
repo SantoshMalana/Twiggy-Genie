@@ -1,0 +1,80 @@
+/**
+ * Reads the few messages where a wrong guess would order food or change the
+ * wrong dish. Plain code decides these, not an AI, so they always work the same
+ * way and cost no AI calls. Everything else goes to the AI.
+ */
+
+const YES_WORDS = new Set([
+  "yes", "y", "yeah", "yep", "yup", "ya", "ok", "okay", "sure", "confirm", "confirmed", "proceed",
+  "place", "order", "go", "perfect", "great",
+  // Hinglish
+  "haan", "han", "haa", "ha", "ji", "theek", "thik", "karo", "kardo", "chalega", "sahi", "bilkul",
+]);
+
+/** Words that may stand beside a yes without changing what it means. */
+const FILLER_WORDS = new Set([
+  "please", "pls", "it", "the", "this", "that", "now", "ahead", "do", "for", "me", "my", "thanks",
+  "thank", "you", "looks", "good", "fine", "genie", "bhai", "yaar", "hai", "kar", "de", "dijiye",
+]);
+
+/**
+ * True only if every word is a yes or harmless. "yes but make it two" and
+ * "ok cancel" contain other words, so they are not a clear yes.
+ */
+export function isClearYes(text: string): boolean {
+  if (text.includes("?")) return false;
+  if (/^\s*(👍|✅)+\s*$/u.test(text)) return true;
+  const words = wordsOf(text);
+  if (words.join(" ") === "do it") return true;
+  return (
+    words.length > 0 &&
+    words.every((word) => YES_WORDS.has(word) || FILLER_WORDS.has(word)) &&
+    words.some((word) => YES_WORDS.has(word))
+  );
+}
+
+const NUMBERS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  ek: 1, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5,
+};
+
+/** "make it two" -> 2, "do kar do" -> 2. Anything longer goes to the AI. */
+export function quantityEdit(text: string): number | undefined {
+  const line = wordsOf(text).filter((word) => word !== "please").join(" ");
+  const match =
+    /^(?:make|change) (?:it|that)(?: to)? (\w+)$/.exec(line) ?? /^(?:isko )?(\w+) (?:kar do|kardo)$/.exec(line);
+  if (!match) return undefined;
+  const word = match[1]!;
+  const number = /^\d+$/.test(word) ? Number(word) : NUMBERS[word];
+  return number && number > 0 ? number : undefined;
+}
+
+export function asksToTrack(text: string): boolean {
+  const line = wordsOf(text).join(" ");
+  return /^(where s|where is|wheres|track|status of) (my |the )?(order|food)( now)?$|^order status$|^(mera )?order (kahan|kaha) hai$/.test(line);
+}
+
+/** The AI only receives the cancel tool when the user's own message is about cancelling. */
+export function mentionsCancel(text: string): boolean {
+  return /\bcancel|\bradd\b|\bcall off\b/i.test(text);
+}
+
+const EDIT_WORDS = /\b(swap|replace|change|remove|delete|instead|hatao|hata do|badal|less|more)\b/i;
+
+/**
+ * "swap the paneer" with Kadai Paneer and Paneer Tikka in the cart could mean
+ * either. Returns the items it could mean, or an empty list if it is clear.
+ */
+export function unclearItems(text: string, cartNames: string[]): string[] {
+  if (!EDIT_WORDS.test(text) || /\b(all|both|every|everything|sab|dono)\b/i.test(text)) return [];
+  const said = new Set(wordsOf(text));
+  const scores = cartNames.map((name) => wordsOf(name).filter((word) => said.has(word)).length);
+  const best = Math.max(0, ...scores);
+  if (best === 0) return [];
+  const matches = cartNames.filter((_, i) => scores[i] === best);
+  return matches.length > 1 ? matches : [];
+}
+
+function wordsOf(text: string): string[] {
+  return text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+}

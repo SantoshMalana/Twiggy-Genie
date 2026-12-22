@@ -1,0 +1,45 @@
+import { describe, expect, test } from "vitest";
+import {
+  asksToTrack, isClearYes, mentionsCancel, quantityEdit, unclearItems,
+} from "../src/agent/understand";
+
+describe("a clear yes", () => {
+  test.each([
+    "yes", "Yes!", "yes please", "ok", "Okay, place it", "sure, go ahead", "confirm", "place the order",
+    "do it", "haan", "haan ji", "theek hai", "kar do ji", "ok bhai", "👍", "yes, looks good",
+  ])("%s", (text) => expect(isClearYes(text)).toBe(true));
+
+  // Every one of these must NOT place an order.
+  test.each([
+    "no", "yes but make it two", "ok cancel", "don't order", "do not place it", "yes?", "is it ok?",
+    "not yet", "wait", "yes and add a coke", "okay what about dessert", "place it tomorrow", "nahi",
+    "order something else", "maybe", "", "   ", "good", "it", "order biryani", "yes no", "haan lekin kam spicy",
+  ])("not: %s", (text) => expect(isClearYes(text)).toBe(false));
+});
+
+test.each([
+  ["make it two", 2], ["Make it 3 please", 3], ["change that to four", 4], ["do kar do", 2], ["isko teen kar do", 3],
+  ["make it spicy", undefined], ["make it zero", undefined], ["make two dosas", undefined], ["two", undefined],
+])("quantity in %j is %s", (text, expected) => expect(quantityEdit(text)).toBe(expected));
+
+test.each([
+  ["where's my order", true], ["Where is my food?", true], ["track my order", true], ["order kahan hai", true],
+  ["track down a good biryani", false], ["order a dosa", false],
+])("tracking: %s is %s", (text, expected) => expect(asksToTrack(text)).toBe(expected));
+
+test("only a message about cancelling unlocks the cancel tool", () => {
+  expect(mentionsCancel("please cancel my order")).toBe(true);
+  expect(mentionsCancel("order radd kar do")).toBe(true);
+  expect(mentionsCancel("something with radish")).toBe(false);
+});
+
+describe("which item?", () => {
+  const cart = ["Kadai Paneer (Regular)", "Paneer Tikka (Large)", "Garlic Naan"];
+
+  test("asks when two dishes fit", () => {
+    expect(unclearItems("swap the paneer for something less spicy", cart)).toEqual(cart.slice(0, 2));
+  });
+  test.each([
+    "swap the kadai paneer", "remove the naan", "remove both paneer dishes", "add more dal", "I love paneer",
+  ])("does not ask: %s", (text) => expect(unclearItems(text, cart)).toEqual([]));
+});
