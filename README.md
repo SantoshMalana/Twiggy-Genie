@@ -10,9 +10,9 @@ Order food from any AI assistant, over MCP. Built for India AI Open 2026, Round 
 | --- | --- |
 | Dataset loading and database tables | Done |
 | Safety rules: allergens and diet | Done |
-| Login, profiles, test-token endpoint | Not started |
-| Commerce API and order simulator | Not started |
-| MCP server | Not started |
+| Login, profiles, test-token endpoint | Done |
+| Commerce API and order simulator | Done |
+| MCP server | Done |
 | Genie web chat | Not started |
 | Evals | Not started |
 
@@ -25,7 +25,7 @@ npm install
 npm test
 ```
 
-The tests use an in-memory Postgres, so they need no accounts or keys.
+The tests use an in-memory Postgres, so they need no accounts or keys. Four tests that send requests at the same moment are skipped unless `TEST_DATABASE_URL` points to a real Postgres server.
 
 To load a real database:
 
@@ -36,7 +36,77 @@ To load a real database:
 ```bash
 npm run db:migrate
 npm run db:seed
+npm run dev
 ```
+
+The app is now at `http://localhost:3000`.
+
+## Connect an AI assistant
+
+The MCP endpoint is `/mcp`. It needs a bearer token, and each token belongs to one user.
+
+**1. Get a test token.** This makes a new user with the profile you send. Use your live link instead of `localhost` once it is deployed.
+
+```bash
+curl -X POST http://localhost:3000/api/eval/token \
+  -H "content-type: application/json" \
+  -d '{"diet": "veg", "allergens": ["peanut"], "city": "Bengaluru", "budget": 500}'
+```
+
+`diet` is `veg`, `jain`, `eggetarian` or `nonveg`. The token works for 7 days.
+
+**2. Connect a client.**
+
+MCP Inspector:
+
+```bash
+npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http \
+  --header "Authorization: Bearer YOUR_TOKEN" --method tools/list
+```
+
+Cursor, in `.cursor/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "http://localhost:3000/mcp",
+      "headers": { "Authorization": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+Claude Desktop, in `claude_desktop_config.json`. It uses the `mcp-remote` bridge to send the token:
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": ["mcp-remote", "http://localhost:3000/mcp", "--header", "Authorization:${AUTH_HEADER}"],
+      "env": { "AUTH_HEADER": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+**3. Try it:** "Find me something spicy under ₹300 that arrives in 30 minutes."
+
+### The eight tools
+
+| Tool | What it does |
+| --- | --- |
+| `search_restaurants` | Finds safe dishes, or explains why there are none |
+| `get_menu` | Lists the safe dishes at one restaurant |
+| `add_to_cart` | Adds, changes, removes or swaps a dish |
+| `view_cart` | Shows the cart and the limits in force |
+| `preview_order` | Shows the bill and returns a `confirmation_id` |
+| `place_order` | Orders, only with a valid `confirmation_id` |
+| `track_order` | Shows the status |
+| `cancel_order` | Cancels, until cooking starts |
+
+A refusal always has a `code`, a `message` for people and a `next_step` for the AI.
 
 ## Where things are
 
@@ -49,6 +119,13 @@ npm run db:seed
 | `src/domain/untrusted-text.ts` | Why restaurant descriptions never leave `data/` |
 | `src/domain/eta.ts` | Distance and delivery time |
 | `src/settings.ts` | Every number we chose ourselves, in one place |
+| `src/services/accounts.ts` | Sign up, log in, profiles and tokens |
+| `src/services/catalogue.ts` | Search and menus |
+| `src/services/cart.ts` | The cart and the checks shared with ordering |
+| `src/services/orders.ts` | Preview, place, track and cancel |
+| `src/mcp/server.ts` | The eight MCP tools. Each one only calls a service |
+| `src/http/` | Checks tokens and turns refusals into HTTP answers |
+| `app/` | The web routes |
 | `src/db/schema.ts` | The 12 tables and the rules Postgres enforces |
 | `src/db/seed.ts` | Loads the dataset into the database |
 
@@ -64,4 +141,4 @@ npm run db:seed
 
 | Date | Tool | What it was used for |
 | --- | --- | --- |
-| 22 Dec 2026 | Claude | Architecture, dataset analysis, and first version of the database, safety rules and tests |
+| 22 Dec 2026 | Claude | Architecture, dataset analysis, and first version of the database, safety rules, services, web API, MCP server and tests |
