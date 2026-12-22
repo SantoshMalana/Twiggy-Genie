@@ -118,7 +118,11 @@ export async function updateProfile(ctx: Ctx, input: z.output<typeof updateProfi
   return getProfile(ctx.db, ctx.userId);
 }
 
-/** Creates a fresh user for one automated test. It has no password, so nobody can log in as it. */
+/**
+ * Creates a fresh user with only a profile: for an automated test, or for a
+ * visitor who tries the site without signing up. It has no password, so nobody
+ * can log in as it later.
+ */
 export async function createEvalUser(db: Db, input: z.output<typeof evalTokenInput>) {
   const profile = await buildProfile(db, input);
   return db.transaction(async (tx) => {
