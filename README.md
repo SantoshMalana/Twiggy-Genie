@@ -13,7 +13,8 @@ Order food from any AI assistant, over MCP. Built for India AI Open 2026, Round 
 | Login, profiles, test-token endpoint | Done |
 | Commerce API and order simulator | Done |
 | MCP server | Done |
-| Genie web chat | Not started |
+| Genie agent and chat API | Done |
+| Genie web page | Not started |
 | Evals | Not started |
 
 ## Run it
@@ -40,6 +41,8 @@ npm run dev
 ```
 
 The app is now at `http://localhost:3000`.
+
+Genie, the chat agent, also needs at least one AI key in `.env`: `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` or `OPENAI_API_KEY`. It tries them in that order and moves on when one fails or runs out. The MCP server needs no AI key.
 
 ## Connect an AI assistant
 
@@ -123,6 +126,10 @@ A refusal always has a `code`, a `message` for people and a `next_step` for the 
 | `src/services/catalogue.ts` | Search and menus |
 | `src/services/cart.ts` | The cart and the checks shared with ordering |
 | `src/services/orders.ts` | Preview, place, track and cancel |
+| `src/agent/understand.ts` | Reads a clear yes, "make it two" and unclear requests, without AI |
+| `src/agent/genie.ts` | Answers one chat message. The AI is never given `place_order` |
+| `src/agent/models.ts` | Switches between AI providers |
+| `src/agent/prompt.ts` | What the AI is told |
 | `src/mcp/server.ts` | The eight MCP tools. Each one only calls a service |
 | `src/http/` | Checks tokens and turns refusals into HTTP answers |
 | `app/` | The web routes |
@@ -141,4 +148,4 @@ A refusal always has a `code`, a `message` for people and a `next_step` for the 
 
 | Date | Tool | What it was used for |
 | --- | --- | --- |
-| 22 Dec 2026 | Claude | Architecture, dataset analysis, and first version of the database, safety rules, services, web API, MCP server and tests |
+| 22 Dec 2026 | Claude | Architecture, dataset analysis, and first version of the database, safety rules, services, web API, MCP server, chat agent and tests |
