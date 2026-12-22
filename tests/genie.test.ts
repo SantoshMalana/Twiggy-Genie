@@ -11,8 +11,9 @@ import { dishes, messages, orders, restaurants } from "../src/db/schema";
 import { mcpEndpoint } from "../src/http/mcp";
 import { createToken } from "../src/services/accounts";
 import { viewCart } from "../src/services/cart";
-import { checkDailyLimit, saveMessage } from "../src/services/chat";
-import { later, memoryDb, newUser, refusal } from "./helpers";
+import { saveMessage } from "../src/services/chat";
+import { add } from "./actions";
+import { later, memoryDb, newUser } from "./helpers";
 
 let db: Db;
 beforeAll(async () => {
@@ -149,7 +150,7 @@ describe("ordering", () => {
     const six: Step = [{ tool: "add_to_cart", input: { dish_id: "D0001", quantity: 6 } }];
     await chat(ctx, "six dosas", script(six, preview));
     const first = await chat(ctx, "yes");
-    expect(first.text).toContain("above ₹2000");
+    expect(first.text).toContain("above ₹2,000");
     expect(first.text).toMatch(/Should I still place it\?$/);
     expect(await orderCount(ctx.userId)).toBe(0);
     expect((await chat(ctx, "yes")).text).toContain("Your order is placed!");
@@ -200,6 +201,15 @@ describe("edits", () => {
     ));
     const reply = await chat(ctx, "swap the paneer for something less spicy");
     expect(reply.text).toBe(`Which one do you mean: ${[first, second].sort((a, b) => a.id.localeCompare(b.id)).map((d) => d.name).join(" or ")}?`);
+  });
+
+  test("review my order: shows the bill, and a yes to it orders", async () => {
+    const ctx = await newUser(db);
+    expect((await chat(ctx, "review my order")).text).toBe("The cart is empty.");
+    await chat(ctx, "dosa", script(addDosa, preview));
+    expect((await chat(ctx, "review my order")).text).toMatch(/Shall I place this order\?$/);
+    await chat(ctx, "yes");
+    expect(await orderCount(ctx.userId)).toBe(1);
   });
 
   test("where is my order: answered by code", async () => {
@@ -267,9 +277,17 @@ test("both sides of the chat are saved", async () => {
   expect(rows.map((row) => row.role).sort()).toEqual(["assistant", "user"]);
 });
 
-test("the 41st message in 24 hours is refused, and the limit resets a day later", async () => {
+test("after 40 messages in a day the AI rests, but the order can still be finished", async () => {
   const ctx = await newUser(db);
+  await add(ctx, { dish_id: "D0001" });
   for (let i = 0; i < 40; i++) await saveMessage(ctx, { role: "user", parts: [{ type: "text", text: "hi" }] });
-  expect((await refusal(checkDailyLimit(ctx))).code).toBe("DAILY_LIMIT");
-  await expect(checkDailyLimit(later(ctx, 24 * 60 * 60 + 60))).resolves.toBeUndefined();
+
+  const model = script("The AI must not be asked.");
+  expect((await chat(ctx, "something sweet", model)).text).toContain("used your 40 AI messages");
+  expect(model.doStreamCalls).toHaveLength(0);
+  expect((await chat(ctx, "review my order", model)).text).toContain("Shall I place this order?");
+  expect((await chat(ctx, "yes", model)).text).toContain("Your order is placed!");
+
+  const tomorrow = later(ctx, 24 * 60 * 60 + 60);
+  expect((await chat(tomorrow, "something sweet", script("Try kheer."))).text).toBe("Try kheer.");
 });

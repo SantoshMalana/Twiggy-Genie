@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Db } from "../db/client";
 import { carts, confirmations, orderEvents, orderItems, orders, restaurants } from "../db/schema";
 import { parseAllergies } from "../domain/allergens";
+import { rupees } from "../domain/money";
 import { settings } from "../settings";
 import type { Profile } from "./accounts";
 import { checkCart, fingerprint, loadCart, showCart, type CartState } from "./cart";
@@ -62,18 +63,17 @@ function allergyNotice({ profile, cart }: CartState): string[] {
 }
 
 function limitsCrossed(totalPaise: number, profile: Profile) {
-  const total = `₹${totalPaise / 100}`;
   const crossed: { code: "OVER_BUDGET" | "HIGH_VALUE"; message: string }[] = [];
   if (profile.budgetPaise !== null && totalPaise > profile.budgetPaise) {
     crossed.push({
       code: "OVER_BUDGET",
-      message: `The total is ${total}, above the user's budget of ₹${profile.budgetPaise / 100}.`,
+      message: `The total of ${rupees(totalPaise / 100)} is over the ${rupees(profile.budgetPaise / 100)} budget.`,
     });
   }
   if (totalPaise > settings.order.highValuePaise) {
     crossed.push({
       code: "HIGH_VALUE",
-      message: `The total is ${total}, above ₹${settings.order.highValuePaise / 100}.`,
+      message: `Orders above ${rupees(settings.order.highValuePaise / 100)} need a second yes.`,
     });
   }
   return crossed;

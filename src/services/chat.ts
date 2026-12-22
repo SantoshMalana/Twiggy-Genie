@@ -2,7 +2,6 @@ import { and, count, desc, eq, gt } from "drizzle-orm";
 import { messages } from "../db/schema";
 import { settings } from "../settings";
 import type { Ctx } from "./context";
-import { Refusal } from "./refusal";
 
 export interface ChatMessage {
   id: string;
@@ -30,8 +29,11 @@ export async function saveMessage(ctx: Ctx, message: Pick<ChatMessage, "role" | 
   await ctx.db.insert(messages).values({ userId: ctx.userId, ...message });
 }
 
-/** Stops one visitor from using up the free AI quota for everyone. */
-export async function checkDailyLimit(ctx: Ctx) {
+/**
+ * Stops one visitor from using up the free AI quota for everyone. Messages that
+ * need no AI, such as "yes" and "where is my order", are always answered.
+ */
+export async function aiLimitReached(ctx: Ctx): Promise<boolean> {
   const dayAgo = new Date(ctx.now.getTime() - 24 * 60 * 60 * 1000);
   const [row] = await ctx.db
     .select({ sent: count() })
@@ -39,11 +41,5 @@ export async function checkDailyLimit(ctx: Ctx) {
     .where(
       and(eq(messages.userId, ctx.userId), eq(messages.role, "user"), gt(messages.createdAt, dayAgo)),
     );
-  if (row!.sent >= settings.agent.messagesPerDay) {
-    throw new Refusal(
-      "DAILY_LIMIT",
-      `You have sent ${settings.agent.messagesPerDay} messages in the last 24 hours, which is the limit.`,
-      "You can still search, order and track from the menu pages.",
-    );
-  }
+  return row!.sent > settings.agent.messagesPerDay; // the message being answered is already saved
 }

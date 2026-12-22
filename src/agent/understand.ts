@@ -54,6 +54,12 @@ export function asksToTrack(text: string): boolean {
   return /^(where s|where is|wheres|track|status of) (my |the )?(order|food)( now)?$|^order status$|^(mera )?order (kahan|kaha) hai$/.test(line);
 }
 
+/** "review my order", which is also what the page's button sends. */
+export function asksForBill(text: string): boolean {
+  const line = wordsOf(text).join(" ");
+  return /^(review|preview|show|check) (me )?(my |the )?(order|cart|bill)$|^check ?out$/.test(line);
+}
+
 /** The AI only receives the cancel tool when the user's own message is about cancelling. */
 export function mentionsCancel(text: string): boolean {
   return /\bcancel|\bradd\b|\bcall off\b/i.test(text);

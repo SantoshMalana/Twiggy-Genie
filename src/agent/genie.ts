@@ -2,14 +2,16 @@ import {
   createUIMessageStream, generateId, isStepCount, streamText, toUIMessageStream,
   type LanguageModel, type StepResult, type ToolSet, type UIMessageStreamWriter,
 } from "ai";
+import { rupees } from "../domain/money";
 import { getProfile } from "../services/accounts";
-import { loadChat, saveMessage, type ChatMessage } from "../services/chat";
+import { aiLimitReached, loadChat, saveMessage, type ChatMessage } from "../services/chat";
 import type { Ctx } from "../services/context";
 import { usualDishes } from "../services/orders";
 import { settings } from "../settings";
 import { instructions } from "./prompt";
 import type { Answer, TwiggyTools } from "./tools";
-import { asksToTrack, isClearYes, mentionsCancel, quantityEdit, unclearItems } from "./understand";
+import { asksForBill, asksToTrack, isClearYes, mentionsCancel, quantityEdit, unclearItems } from "./understand";
+import { orderWaitingForYes, type Waiting } from "./waiting";
 
 /** Answers one message and returns the reply as a stream for the chat page. */
 export function genie(ctx: Ctx, tools: TwiggyTools, model: LanguageModel, text: string) {
@@ -46,6 +48,7 @@ class Reply {
     const waiting = orderWaitingForYes(this.history);
     if (waiting && isClearYes(text)) return this.placeOrder(waiting);
     if (asksToTrack(text)) return this.track();
+    if (asksForBill(text)) return this.preview();
 
     const cart = await this.tools.call("view_cart");
     const quantity = quantityEdit(text);
@@ -66,7 +69,7 @@ class Reply {
     const answer = await this.use("place_order", waiting);
     if (answer.ok) {
       return this.say(
-        `Your order is placed! ${list(answer.items)} from ${answer.restaurant.name}, ₹${answer.total}. ` +
+        `Your order is placed! ${list(answer.items)} from ${answer.restaurant.name}, ${rupees(answer.total)}. ` +
           `It should reach ${answer.deliver_to} in about ${answer.quoted_eta_minutes} minutes.`,
       );
     }
@@ -109,6 +112,12 @@ class Reply {
   // ---------- Handled by the AI ----------
 
   private async askTheModel(text: string, cart: Answer) {
+    if (await aiLimitReached(this.ctx)) {
+      return this.say(
+        `You have used your ${settings.agent.messagesPerDay} AI messages for today. ` +
+          "You can still pick dishes from Browse, and I can still place and track your order.",
+      );
+    }
     const profile = await getProfile(this.ctx.db, this.ctx.userId);
     const usual = await usualDishes(this.ctx);
     let failed = false;
@@ -134,7 +143,8 @@ class Reply {
     }
     if (failed) {
       return this.say(
-        "Sorry, my AI helpers are busy right now. Nothing was ordered and your cart is safe. Please try again in a few minutes.",
+        "Sorry, my AI helpers are busy right now. Nothing was ordered and your cart is safe. " +
+          "Pick a dish from Browse, or try again in a few minutes.",
       );
     }
 
@@ -170,34 +180,7 @@ class Reply {
   }
 }
 
-// ---------- What is waiting for a yes ----------
-
-type Waiting = { confirmation_id: string; second_code?: string };
-
-/**
- * Looks only at Genie's last reply, as saved in our database. A preview counts
- * if nothing happened after it, so an old preview can never be confirmed by a
- * "yes" that answers a different question.
- */
-export function orderWaitingForYes(history: ChatMessage[]): Waiting | undefined {
-  const last = history.at(-1);
-  if (last?.role !== "assistant") return undefined;
-
-  let waiting: Waiting | undefined;
-  for (const part of last.parts) {
-    const output = part.output as Answer | undefined;
-    if (part.type !== "dynamic-tool" || !output) continue;
-    if (part.toolName === "preview_order" && output.ok) {
-      waiting = { confirmation_id: output.confirmation_id };
-    } else if (part.toolName === "place_order" && output.code === "SECOND_YES_NEEDED") {
-      const { confirmation_id } = part.input as Waiting;
-      waiting = { confirmation_id, second_code: output.details.second_code };
-    } else if (part.toolName === "place_order" || part.toolName === "add_to_cart") {
-      waiting = undefined;
-    }
-  }
-  return waiting;
-}
+// ---------- Reading the steps ----------
 
 function previewShown({ steps }: { steps: StepResult<ToolSet>[] }): boolean {
   return resultsOf(steps.at(-1)!).at(-1)?.name === "preview_order" && resultsOf(steps.at(-1)!).at(-1)!.answer.ok;
@@ -212,7 +195,7 @@ function resultsOf(step: StepResult<ToolSet>): { name: string; answer: Answer }[
 function askToConfirm(preview: Answer): string {
   const again = preview.needs_second_yes.length > 0 ? ` ${preview.needs_second_yes.join(" ")}` : "";
   return (
-    `${list(preview.items)} from ${preview.restaurant.name}: ₹${preview.total}, ` +
+    `${list(preview.items)} from ${preview.restaurant.name}: ${rupees(preview.total)}, ` +
     `in about ${preview.eta_minutes} minutes.${again} Shall I place this order?`
   );
 }

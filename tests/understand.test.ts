@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  asksToTrack, isClearYes, mentionsCancel, quantityEdit, unclearItems,
+  asksForBill, asksToTrack, isClearYes, mentionsCancel, quantityEdit, unclearItems,
 } from "../src/agent/understand";
 
 describe("a clear yes", () => {
@@ -26,6 +26,11 @@ test.each([
   ["where's my order", true], ["Where is my food?", true], ["track my order", true], ["order kahan hai", true],
   ["track down a good biryani", false], ["order a dosa", false],
 ])("tracking: %s is %s", (text, expected) => expect(asksToTrack(text)).toBe(expected));
+
+test.each([
+  ["review my order", true], ["Show me the bill", true], ["checkout", true],
+  ["show me the menu", false], ["order a dosa", false], ["review my order and add a coke", false],
+])("bill: %s is %s", (text, expected) => expect(asksForBill(text)).toBe(expected));
 
 test("only a message about cancelling unlocks the cancel tool", () => {
   expect(mentionsCancel("please cancel my order")).toBe(true);
