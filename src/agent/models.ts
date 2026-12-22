@@ -1,3 +1,4 @@
+import { createAmazonBedrock } from "@ai-sdk/amazon-bedrock";
 import { createGoogle } from "@ai-sdk/google";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModelV4, LanguageModelV4StreamPart } from "@ai-sdk/provider";
@@ -117,7 +118,7 @@ async function startStream(
   }
 }
 
-function errorName(error: unknown): string {
+export function errorName(error: unknown): string {
   const status = (error as { statusCode?: number })?.statusCode;
   if (status) return `HTTP_${status}`;
   return error instanceof Error ? error.name : "ERROR";
@@ -125,9 +126,10 @@ function errorName(error: unknown): string {
 
 // ---------- The real providers ----------
 
-const KEYS = {
+export const KEYS = {
   gemini: "GEMINI_API_KEY",
   groq: "GROQ_API_KEY",
+  bedrock: "AWS_BEARER_TOKEN_BEDROCK",
   openrouter: "OPENROUTER_API_KEY",
   openai: "OPENAI_API_KEY",
 } as const;
@@ -147,7 +149,9 @@ export function configuredModels(env: Record<string, string | undefined> = proce
       const create =
         provider === "gemini"
           ? createGoogle({ apiKey })
-          : createOpenAICompatible({ name: provider, apiKey, baseURL: COMPATIBLE_URLS[provider], includeUsage: true });
+          : provider === "bedrock"
+            ? createAmazonBedrock({ apiKey, region: env.AWS_REGION || "us-east-1" }) // the key works only in its own region
+            : createOpenAICompatible({ name: provider, apiKey, baseURL: COMPATIBLE_URLS[provider], includeUsage: true });
       return { name: `${provider}/${model}`, model: create(model) as LanguageModelV4 };
     });
 }

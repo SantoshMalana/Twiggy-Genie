@@ -37,6 +37,7 @@ export const settings = {
       { provider: "groq", model: "openai/gpt-oss-120b" },
       { provider: "groq", model: "qwen/qwen3.8-27b" },
       { provider: "groq", model: "openai/gpt-oss-20b" },
+      { provider: "bedrock", model: "global.amazon.nova-2-lite-v1:0" }, // paid from AWS credits, so after the free ones
       { provider: "openrouter", model: "openrouter/free" },
       { provider: "openai", model: "gpt-6-luna" },
     ],

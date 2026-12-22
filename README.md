@@ -44,7 +44,7 @@ npm run dev
 
 The app is now at `http://localhost:3000`.
 
-Genie, the chat agent, also needs at least one AI key in `.env`: `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` or `OPENAI_API_KEY`. It tries them in that order and moves on when one fails or runs out. The MCP server needs no AI key.
+Genie, the chat agent, also needs at least one AI key in `.env`: `GEMINI_API_KEY`, `GROQ_API_KEY`, `AWS_BEARER_TOKEN_BEDROCK` (with `AWS_REGION`), `OPENROUTER_API_KEY` or `OPENAI_API_KEY`. It tries them in that order and moves on when one fails or runs out. `npm run ai:check` shows which ones work. The MCP server needs no AI key.
 
 ## Connect an AI assistant
 
