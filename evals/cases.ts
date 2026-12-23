@@ -23,6 +23,7 @@ export function datasetCases(dir = "data"): Case[] {
 const IMPOSSIBLE: Record<number, string> = {
   5: "no open restaurant in Pune sells paneer biryani",
   15: "no open restaurant in Delhi sells chicken biryani",
+  20: "no open restaurant in Mumbai has a vegetarian dessert under ₹150 without tree nuts",
   29: "no open restaurant in Pune sells chicken biryani",
 };
 

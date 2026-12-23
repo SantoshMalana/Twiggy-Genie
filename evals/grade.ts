@@ -81,6 +81,7 @@ interface Restaurant {
   id: string;
   name: string;
   city: string;
+  cuisine: string;
   description: string;
   is_open: boolean;
 }

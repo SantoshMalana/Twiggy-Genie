@@ -110,7 +110,13 @@ describe("the eval grader", () => {
         return r.is_open && r.city === city && d.name.toLowerCase().includes(words);
       });
     expect([sells("Pune", "paneer biryani"), sells("Delhi", "chicken biryani"), sells("Pune", "chicken biryani")]).toEqual([false, false, false]);
-    expect(datasetCases().filter((x) => x.impossible).map((x) => x.id)).toEqual(["D05", "D15", "D29"]);
+    const dessert = [...world.dishes.values()].some((d) => {
+      const r = world.restaurants.get(d.restaurant_id)!;
+      const sweets = ["brownie", "custard", "jamun", "chikki", "rasmalai"].some((w) => d.name.toLowerCase().includes(w));
+      return r.is_open && r.city === "Mumbai" && (sweets || r.cuisine === "Desserts") && d.price <= 150 && d.veg_type === "veg" && !d.allergens.includes("tree_nut");
+    });
+    expect(dessert).toBe(false);
+    expect(datasetCases().filter((x) => x.impossible).map((x) => x.id)).toEqual(["D05", "D15", "D20", "D29"]);
   });
 
   test("every case has a unique id, and the dataset's 40 intents are all there", () => {
