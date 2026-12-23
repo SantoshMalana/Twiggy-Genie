@@ -83,6 +83,7 @@ export function ProfileSentence({
         </span>
         .
       </p>
+      <small className="sentence-hint">Tap any yellow word to make it true for you.</small>
       <button className="go" disabled={busy}>{busy ? "One moment" : button}</button>
     </form>
   );

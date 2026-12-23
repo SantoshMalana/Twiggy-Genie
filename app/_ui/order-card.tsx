@@ -25,8 +25,11 @@ const HEADLINES: Record<Order["status"], string> = {
 
 const clock = (date: Date) => date.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 
-/** An order that updates itself. The server pushes each new status, so nothing needs refreshing. */
-export function OrderCard({ first, onChange }: { first: Order; onChange?: (order: Order) => void }) {
+/**
+ * An order that updates itself. The server pushes each new status, so nothing needs refreshing.
+ * `compact` is the side-panel version: the dishes shrink to one line.
+ */
+export function OrderCard({ first, compact = false, onChange }: { first: Order; compact?: boolean; onChange?: (order: Order) => void }) {
   const [order, setOrder] = useState(first);
   const [problem, setProblem] = useState("");
   const [now, setNow] = useState(() => Date.now());
@@ -66,7 +69,7 @@ export function OrderCard({ first, onChange }: { first: Order; onChange?: (order
   }
 
   return (
-    <article className={`order ${cancelled ? "cancelled" : ""}`} aria-live="polite">
+    <article className={`order ${compact ? "compact" : ""} ${cancelled ? "cancelled" : ""}`} aria-live="polite">
       <header>
         <div>
           <p className="kicker">{order.restaurant.name}</p>
@@ -92,18 +95,27 @@ export function OrderCard({ first, onChange }: { first: Order; onChange?: (order
           })}
         </ol>
       )}
-      <ul className="lines">
-        {order.items.map((item) => (
-          <li key={item.dish_id}>
-            <Photo src={dishPhoto(item.name)} label={item.name} className="thumb" />
-            <span>{item.quantity} × {item.name}</span>
-            <span className="amount">{rupees(item.line_total)}</span>
-          </li>
-        ))}
-      </ul>
+      {compact ? (
+        <p className="order-summary">
+          <span className="thumbs">
+            {order.items.slice(0, 3).map((item) => <Photo key={item.dish_id} src={dishPhoto(item.name)} label={item.name} className="thumb" />)}
+          </span>
+          <span>{order.items.map((item) => `${item.quantity} × ${item.name}`).join(", ")}</span>
+        </p>
+      ) : (
+        <ul className="lines">
+          {order.items.map((item) => (
+            <li key={item.dish_id}>
+              <Photo src={dishPhoto(item.name)} label={item.name} className="thumb" />
+              <span>{item.quantity} × {item.name}</span>
+              <span className="amount">{rupees(item.line_total)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="order-total"><span>Total</span><b className="amount">{rupees(order.total)}</b></p>
       <footer>
-        <span className="quiet"><Icon name="pin" size={14} /> {order.deliver_to}</span>
-        <b className="amount">{rupees(order.total)}</b>
+        <span className="quiet"><Icon name="pin" size={14} /> Delivering to {order.deliver_to}</span>
       </footer>
       {!cancelled && !delivered && (
         <p className="quiet demo-note">Demo order: every step happens within 4 minutes.</p>

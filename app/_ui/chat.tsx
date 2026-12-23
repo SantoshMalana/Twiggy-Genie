@@ -7,7 +7,8 @@ import type { WeatherHint } from "@/src/domain/weather";
 import { orderWaitingForYes } from "@/src/agent/waiting";
 import type { Cart, Found, Order, Preview } from "./api";
 import { BillCard, RefusalCard, SecondYesCard } from "./cards";
-import { DishCard, type CardDish } from "./dish-card";
+import { Carousel } from "./carousel";
+import { DishCard, type CardDish, type ShownDish } from "./dish-card";
 import { Icon } from "./icons";
 import { OrderCard } from "./order-card";
 import { RichText } from "./rich-text";
@@ -41,15 +42,17 @@ interface Props {
   greeting: string;
   text: string;
   setText: (text: string) => void;
+  popular: ShownDish[];
 }
 
-export function Chat({ genie, cart, busy: changing, onQuantity, weather, ideas, greeting, text, setText }: Props) {
+export function Chat({ genie, cart, busy: changing, onQuantity, weather, ideas, greeting, text, setText, popular }: Props) {
   const { messages, sendMessage, status, error } = genie;
   const box = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [atBottom, setAtBottom] = useState(true);
   const busy = status === "submitted" || status === "streaming";
   const readAloud = useReadAloud();
+  const narrow = useNarrow();
   const spoken = useRef(messages.at(-1)?.id);
 
   // "/" jumps to the message box, as in many chat apps.
@@ -125,6 +128,19 @@ export function Chat({ genie, cart, busy: changing, onQuantity, weather, ideas, 
             <div className="ideas">
               {ideas.map((idea) => <button key={idea} onClick={() => send(idea)}>{idea}</button>)}
             </div>
+            {popular.length > 0 && (
+              <section className="popular" aria-labelledby="popular-title">
+                <h3 id="popular-title">Top rated near you</h3>
+                <p className="quiet">Only dishes that fit your diet and allergies. Add one, or just ask.</p>
+                <Carousel label="Top rated dishes near you">
+                  {popular.map(({ dish, from, cuisine }) => (
+                    <div role="listitem" key={dish.dish_id}>
+                      <DishCard dish={dish} from={from} cuisine={cuisine} inCart={inCart(dish.dish_id)} busy={changing || busy} onQuantity={onQuantity} />
+                    </div>
+                  ))}
+                </Carousel>
+              </section>
+            )}
           </div>
         )}
 
@@ -172,7 +188,11 @@ export function Chat({ genie, cart, busy: changing, onQuantity, weather, ideas, 
         <input
           ref={box}
           aria-label="Message to Genie"
-          placeholder={waiting ? "Say yes, or tell Genie what to change" : "Tell Genie what you want, in English or Hinglish"}
+          placeholder={
+            waiting
+              ? narrow ? "Say yes, or change it" : "Say yes, or tell Genie what to change"
+              : narrow ? "What would you like?" : "Tell Genie what you want, in English or Hinglish"
+          }
           maxLength={500}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -218,32 +238,32 @@ function GenieMessage({
     if (!output) continue;
     if (toolName === "search_restaurants" && output.ok && !hasBill) {
       const found = output as Found;
-      const dishes: { dish: CardDish; from: string }[] = found.restaurants.flatMap((place) =>
-        place.dishes.map((dish) => ({ dish, from: place.name })),
+      const dishes: { dish: CardDish; from: string; cuisine: string }[] = found.restaurants.flatMap((place) =>
+        place.dishes.map((dish) => ({ dish, from: place.name, cuisine: place.cuisine })),
       );
-      const closest = (found.why_empty?.closest ?? []).map((dish) => ({ dish, from: dish.restaurant.name }));
+      const closest = (found.why_empty?.closest ?? []).map((dish) => ({ dish, from: dish.restaurant.name, cuisine: dish.restaurant.cuisine }));
       const shown = (dishes.length ? dishes : closest).slice(0, 6);
       if (shown.length) {
         cards.push(
-          <div key={key} className="carousel" role="list" aria-label={dishes.length ? "Dishes found" : "The closest dishes"}>
-            {shown.map(({ dish, from }) => (
+          <Carousel key={key} label={dishes.length ? "Dishes found" : "The closest dishes"}>
+            {shown.map(({ dish, from, cuisine }) => (
               <div role="listitem" key={dish.dish_id}>
-                <DishCard dish={dish} from={from} inCart={inCart(dish.dish_id)} busy={busy} onQuantity={onQuantity} />
+                <DishCard dish={dish} from={from} cuisine={cuisine} inCart={inCart(dish.dish_id)} busy={busy} onQuantity={onQuantity} />
               </div>
             ))}
-          </div>,
+          </Carousel>,
         );
       }
     }
     if (toolName === "get_menu" && output.ok && !hasBill) {
       cards.push(
-        <div key={key} className="carousel" role="list" aria-label={`Menu at ${output.restaurant.name}`}>
+        <Carousel key={key} label={`Menu at ${output.restaurant.name}`}>
           {(output.dishes as CardDish[]).slice(0, 8).map((dish) => (
             <div role="listitem" key={dish.dish_id}>
-              <DishCard dish={dish} from={output.restaurant.name} inCart={inCart(dish.dish_id)} busy={busy} onQuantity={onQuantity} />
+              <DishCard dish={dish} from={output.restaurant.name} cuisine={output.restaurant.cuisine} inCart={inCart(dish.dish_id)} busy={busy} onQuantity={onQuantity} />
             </div>
           ))}
-        </div>,
+        </Carousel>,
       );
     }
     if (toolName === "add_to_cart" && !output.ok) cards.push(<RefusalCard key={key} code={output.code} message={output.message} />);
@@ -295,4 +315,17 @@ function readable(error: Error): string {
   } catch {
     return "Genie lost the connection. Send your message again.";
   }
+}
+
+/** True on phone-width screens, where long placeholders get cut off. */
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 600px)");
+    const update = () => setNarrow(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+  return narrow;
 }

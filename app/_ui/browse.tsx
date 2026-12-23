@@ -149,7 +149,7 @@ export function Browse({
               <p className="quiet">The closest dishes that are safe for you:</p>
               <div className="grid">
                 {empty.closest.map((dish) => (
-                  <DishCard key={dish.dish_id} dish={dish} from={dish.restaurant.name} inCart={inCart(dish.dish_id)} busy={busy} onQuantity={onQuantity} />
+                  <DishCard key={dish.dish_id} dish={dish} from={dish.restaurant.name} cuisine={dish.restaurant.cuisine} inCart={inCart(dish.dish_id)} busy={busy} onQuantity={onQuantity} />
                 ))}
               </div>
             </>
@@ -177,7 +177,7 @@ export function Browse({
               </header>
               <div className="grid">
                 {(menu ? menu.dishes : place.dishes).map((dish) => (
-                  <DishCard key={dish.dish_id} dish={dish} inCart={inCart(dish.dish_id)} busy={busy} onQuantity={onQuantity} />
+                  <DishCard key={dish.dish_id} dish={dish} cuisine={place.cuisine} inCart={inCart(dish.dish_id)} busy={busy} onQuantity={onQuantity} />
                 ))}
               </div>
               {hidden > 0 && <p className="quiet hidden-note">{hidden} more {hidden === 1 ? "dish is" : "dishes are"} hidden because of your diet or allergies.</p>}

@@ -2,21 +2,27 @@
 
 import { useEffect, useRef, useState } from "react";
 import { rupees } from "@/src/domain/money";
-import type { Cart } from "./api";
+import type { Cart, Order } from "./api";
 import { Icon } from "./icons";
+import { OrderCard } from "./order-card";
 import { dishPhoto, Photo } from "./photos";
 
 const DIET_NAMES = { veg: "vegetarian", jain: "Jain", eggetarian: "vegetarian with eggs", nonveg: "" };
 
-/** The live cart, drawn as a restaurant bill. On phones it is a bar that opens into the full bill. */
+/**
+ * The live cart, drawn as a restaurant bill. On phones it is a bar that opens into the full bill.
+ * With an empty cart it shows your latest order instead, live, so you can watch it while you chat.
+ */
 export function Bill({
   cart,
   busy,
+  latest,
   onQuantity,
   onReview,
 }: {
   cart: Cart | null;
   busy: boolean;
+  latest?: Order | null;
   onQuantity: (dishId: string, quantity: number) => void;
   onReview: () => void;
 }) {
@@ -38,15 +44,23 @@ export function Bill({
         </button>
       )}
       <div className="bill-body">
-        <header>
-          <p className="kicker">Your bill</p>
-          <h2>{cart?.restaurant?.name ?? "Nothing here yet"}</h2>
-        </header>
+        {!count && latest ? (
+          <>
+            <p className="kicker">Your order</p>
+            <OrderCard key={latest.order_id} first={latest} compact />
+            <p className="quiet next-cart">Want something else? Ask Genie or add a dish from Browse, and a new bill starts here.</p>
+          </>
+        ) : (
+          <header>
+            <p className="kicker">Your bill</p>
+            <h2>{cart?.restaurant?.name ?? "Nothing here yet"}</h2>
+          </header>
+        )}
         {!count ? (
-          <p className="quiet">Ask Genie for something, or add a dish from Browse. It appears here as soon as it is in your cart.</p>
+          !latest && <p className="quiet">Ask Genie for something, or add a dish from Browse. It appears here as soon as it is in your cart.</p>
         ) : (
           <>
-            <ul>
+            <ul className="bill-lines">
               {cart!.items.map((item) => (
                 <li key={item.dish_id} className={changed.has(item.dish_id) ? "flash" : ""}>
                   <Photo src={dishPhoto(item.name)} label={item.name} className="thumb" />

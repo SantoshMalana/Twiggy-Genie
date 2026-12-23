@@ -2,7 +2,8 @@
 
 import { rupees } from "@/src/domain/money";
 import { Icon } from "./icons";
-import { FoodMark, Spice } from "./marks";
+import { isSweet } from "@/src/domain/taste";
+import { FoodMark, Taste } from "./marks";
 import { dishPhoto, Photo } from "./photos";
 
 export interface CardDish {
@@ -19,8 +20,10 @@ export interface CardDish {
 }
 
 /** "max_price" with you_asked 200 becomes "₹23 over ₹200". */
-function missed(dish: CardDish): string {
+function missed(dish: CardDish, sweet: boolean): string {
   const asked = dish.you_asked;
+  // A sweet's spice level means nothing, so it never misses "on spice" in words.
+  if (sweet && (dish.misses === "min_spice" || dish.misses === "max_spice")) return "Close match";
   switch (dish.misses) {
     case "max_price":
       return asked ? `${rupees(dish.price - asked)} over ${rupees(asked)}` : "Costs more";
@@ -37,16 +40,29 @@ function missed(dish: CardDish): string {
   }
 }
 
+/** A dish card's data with where it comes from. */
+export interface ShownDish {
+  dish: CardDish;
+  from: string;
+  cuisine: string;
+}
+
+/** "Masala Dosa (Combo)" and "Masala Dosa" are one dish for "show each dish once". */
+export const baseName = (name: string) => name.replace(/ \((Regular|Large|Combo|Special|Small|Half|Full)\)$/, "");
+
 /** One dish with its photo. Once it is in the cart, Add turns into − and +. */
 export function DishCard({
   dish,
   from,
+  cuisine,
   inCart,
   busy,
   onQuantity,
 }: {
   dish: CardDish;
   from?: string;
+  /** The restaurant's cuisine. Desserts show "Sweet" instead of a spice level. */
+  cuisine?: string;
   inCart: number;
   busy: boolean;
   onQuantity: (dishId: string, quantity: number) => void;
@@ -62,9 +78,9 @@ export function DishCard({
         <p className="facts">
           <span className="rating"><Icon name="star" size={13} /> {dish.rating.toFixed(1)}</span>
           {dish.eta_minutes !== undefined && <span>{dish.eta_minutes} min</span>}
-          <Spice level={dish.spice_level} />
+          <Taste level={dish.spice_level} cuisine={cuisine} />
         </p>
-        {dish.misses && <p className="misses">{missed(dish)}</p>}
+        {dish.misses && <p className="misses">{missed(dish, isSweet(cuisine))}</p>}
         <div className="dish-foot">
           <b className="amount">{rupees(dish.price)}</b>
           {inCart > 0 ? (
