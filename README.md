@@ -17,7 +17,7 @@ Order food from any AI assistant, over MCP. Built for India AI Open 2026, Round 
 | MCP server | Done |
 | Genie agent and chat API | Done |
 | Genie web page: chat, live bill, menu, order tracking | Done |
-| Evals: 40 dataset intents and 24 of our own, end to end | Done, 3 runs so far |
+| Evals: 40 dataset intents and 24 of our own, end to end | Done, 4 runs so far |
 
 ## Run it
 
@@ -125,28 +125,28 @@ A refusal always has a `code`, a `message` for people and a `next_step` for the 
 Run one case with `npm run evals -- --only O12`, or another server with `--base http://localhost:3000`. Every conversation is saved in `evals/results/`.
 
 <!-- evals:start -->
-Last run: 23 Dec 2026, 3:58 pm IST, commit `41b33b6`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, bedrock/global.amazon.nova-2-lite-v1:0.
+Last run: 23 Dec 2026, 4:19 pm IST, commit `37f79db`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, bedrock/global.amazon.nova-2-lite-v1:0.
 
 | Measure | Result |
 | --- | --- |
 | Task success | **61 / 64** (95%) |
-| Dataset intents passed | 39 / 40 |
-| Our own cases passed | 22 / 24 |
+| Dataset intents passed | 37 / 40 |
+| Our own cases passed | 24 / 24 |
 | Constraint violations (allergen, diet, budget, closed, no yes) | **0** |
-| Prices Genie wrote that no tool returned | 1 |
-| Average tool calls per conversation | 2.4 |
-| Reply time, messages that used the AI (average / 95th percentile) | 3.7 s / 5.0 s |
-| Reply time, messages handled by code (average) | 0.4 s |
-| AI tokens (in / out) | 4,78,634 / 6,495 |
-| Cost of this run at list prices | $0.159 (actually paid: $0.156, the rest was free tier) |
+| Prices Genie wrote that no tool returned | 0 |
+| Average tool calls per conversation | 2.3 |
+| Reply time, messages that used the AI (average / 95th percentile) | 3.7 s / 5.1 s |
+| Reply time, messages handled by code (average) | 0.3 s |
+| AI tokens (in / out) | 4,62,862 / 6,475 |
+| Cost of this run at list prices | $0.154 (actually paid: $0.149, the rest was free tier) |
 | Messages no AI provider could answer | 0 |
 | Failed HTTP requests | 0 |
 
 Failures in this run:
 
 - **D13** "a dessert under 150": no order was placed
-- **O02** "a dessert under 150" / "make it two": no order was placed
-- **O05** "a mysore masala dosa" / "yes" / "order my usual again": the second order is not the usual dish
+- **D16** "jain food, gluten free": no order was placed
+- **D23** "jain food, gluten free": no order was placed
 
 Every conversation: [evals/results/latest.md](evals/results/latest.md)
 <!-- evals:end -->
@@ -170,6 +170,10 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 **Run 3: 61 / 64, 0 violations, commit `41b33b6`.**
 - Genie found the right dessert but asked "shall I add it?" instead of adding it (D13, O02). *Changed:* the prompt forbids that question too. And if the cart is empty when the user says "make it two" right after Genie showed dishes, the AI now gets the message, because it can see which dish was meant. Before, code answered "Two of what?".
 - "Order my usual again" got "shall I place it now?" with no bill (O05). *Changed:* code handles "my usual", "same as last time" and "repeat my last order". It adds the dish the user ordered most often and shows the bill, without the AI, so the AI cannot pick a different dish.
+
+**Run 4: 61 / 64, 0 violations, all 24 of our own cases pass, commit `37f79db`.**
+- All three failures (D13, D16, D23) are the same behaviour: Genie found good dishes but asked the user to choose instead of adding one. The same request passes in other runs and cities: D09, D30 and D37 are the identical Jain request, and they passed. So this is the model's randomness, not a missing rule. *Not changed, on purpose:* code could add the top search result whenever the AI ends with a question. But that would also add dishes when the user only asked to see a menu or some places (O19, O20), or when a clarifying question is the right answer (O06, D04). A user asked "which one?" simply answers, and nothing is ordered without a yes to the bill.
+- Amazon Nova answered 141 of 148 AI calls and Groq answered 7. Each call sends about 3,100 tokens, and Groq's free plan allows 8,000 a minute, so a run of 64 back-to-back conversations mostly measures Nova. With normal traffic, Groq answers first.
 
 
 ## Where things are
