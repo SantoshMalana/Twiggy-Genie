@@ -49,9 +49,10 @@ ul, ol { list-style: none; padding: 0; }
 .mark-veg { color: #138a3d; }
 .mark-egg { color: #b77900; }
 .mark-nonveg { color: #8f3a1c; }
-.spice { display: inline-flex; gap: 2px; vertical-align: middle; }
-.spice i { width: 0.55rem; height: 0.3rem; border-radius: 1px; background: var(--line); }
-.spice i.on { background: var(--chilli); }
+.spice { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; }
+.spice-2, .spice-3 { color: var(--chilli); }
+.spice .chilli { width: 0.95rem; height: 0.95rem; flex: none; color: var(--chilli); }
+.spice .chilli:last-of-type { margin-right: 0.2rem; }
 
 /* ---------- Start: one sentence on a banana leaf ---------- */
 

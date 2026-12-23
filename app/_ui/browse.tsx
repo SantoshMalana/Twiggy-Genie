@@ -10,7 +10,7 @@ const CUISINES = ["South Indian", "North Indian", "Biryani", "Street Food", "Chi
 
 const FILTERS = {
   spicy: { label: "Spicy", set: { min_spice: "3" } },
-  mild: { label: "Not spicy", set: { max_spice: "1" } },
+  mild: { label: "Mild", set: { max_spice: "2" } },
   cheap: { label: "Up to ₹200", set: { max_price: "200" } },
   fast: { label: "Within 30 min", set: { max_eta_minutes: "30" } },
   top: { label: "Rated 4.5+", set: { min_rating: "4.5" } },
