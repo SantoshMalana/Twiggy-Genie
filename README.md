@@ -150,28 +150,26 @@ A refusal always has a `code`, a `message` for people and a `next_step` for the 
 Run one case with `npm run evals -- --only O12`, or another server with `--base http://localhost:3000`. Every conversation is saved in `evals/results/`.
 
 <!-- evals:start -->
-Last run: 23 Dec 2026, 10:41 pm IST, commit `51c9584`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, bedrock/global.amazon.nova-2-lite-v1:0.
+Last run: 24 Dec 2026, 12:01 am IST, commit `ad1b723`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, bedrock/global.amazon.nova-2-lite-v1:0.
 
 | Measure | Result |
 | --- | --- |
-| Task success | **62 / 65** (95%) |
-| Dataset intents passed | 37 / 40 |
-| Our own cases passed | 25 / 25 |
+| Task success | **64 / 65** (98%) |
+| Dataset intents passed | 40 / 40 |
+| Our own cases passed | 24 / 25 |
 | Constraint violations (allergen, diet, budget, closed, no yes) | **0** |
 | Prices Genie wrote that no tool returned | 0 |
-| Average tool calls per conversation | 2.4 |
-| Reply time, messages that used the AI (average / 95th percentile) | 4.3 s / 5.6 s |
-| Reply time, messages handled by code (average) | 0.7 s |
-| AI tokens (in / out) | 4,77,134 / 6,832 |
-| Cost of this run at list prices | $0.159 (actually paid: $0.155, the rest was free tier) |
+| Average tool calls per conversation | 2.6 |
+| Reply time, messages that used the AI (average / 95th percentile) | 4.0 s / 5.6 s |
+| Reply time, messages handled by code (average) | 0.6 s |
+| AI tokens (in / out) | 4,91,281 / 6,603 |
+| Cost of this run at list prices | $0.163 (actually paid: $0.157, the rest was free tier) |
 | Messages no AI provider could answer | 0 |
 | Failed HTTP requests | 0 |
 
 Failures in this run:
 
-- **D09** "jain food, gluten free": no order was placed
-- **D13** "a dessert under 150": no order was placed
-- **D23** "jain food, gluten free": no order was placed
+- **O25** "one spicy paneer dish please" / "swap the paneer for something less spicy": nothing ordered is milder than Paneer Butter Masala (spice 3)
 
 Every conversation: [evals/results/latest.md](evals/results/latest.md)
 <!-- evals:end -->
@@ -204,8 +202,12 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 - The same failure as run 4, in a second run in a row: 3 of 65 again. Nova searched, found good dishes and asked "should I add that?" (D13) or "would you like me to add one of these?" (D09). Groq's gpt-oss-120b asked "anything specific you'd like?" without searching at all (D23). Random or not, a user meets it about once in twenty orders, so we changed our run 4 decision. The reasons we gave there still hold, so the new rule is narrow. *Changed:* code first decides whether the message already says what to get: it gives a dish, cuisine, taste, price, time, meal or diet, and it is not a question, a request to browse ("show me", "menu dikhao"), an edit ("swap the paneer") or "make it spicy". Only then:
   - If the AI found dishes and asks "should I add X?", code adds the dish the AI itself named and shows the bill, which still waits for a yes. It does not do this when a search came back empty or the AI says "instead" or "sorry", because then the AI is offering something other than what was asked for, and that question is right.
   - If the AI asks a question without calling any tool, that reply is held back instead of streamed, dropped, and the AI tries once more with a firmer rule. Replies that use a tool still stream as before.
-- Tests replay D09, D13 and D23 with the exact live replies. Others check that the run 4 reasons still hold: "something nice" (D04) and "show me dessert places" (O20) keep the AI's question, a vegetarian asking for chicken biryani (O22) keeps the AI's "would you like Veg Dum Biryani instead?", and "swap the paneer" (O25) stays with the AI. Run 6 will show whether it works on the live link.
+- Tests replay D09, D13 and D23 with the exact live replies. Others check that the run 4 reasons still hold: "something nice" (D04) and "show me dessert places" (O20) keep the AI's question, a vegetarian asking for chicken biryani (O22) keeps the AI's "would you like Veg Dum Biryani instead?", and "swap the paneer" (O25) stays with the AI. Run 6 below shows what happened on the live link.
 
+
+**Run 6: 64 / 65, 0 violations, all 40 dataset intents pass, commit `ad1b723`.**
+- D09, D13 and D23 passed. Rule 1 from run 5 fired once, in O02 ("a dessert under 150"): the AI asked "should I add it?", code added the dish the AI had named, and the case passed. D09, D13 and D23 did not need it this time. One run is not proof, because those cases failed only about once in twenty.
+- O25 failed, and it was a real mistake. Asked to "swap the paneer for something less spicy", the AI swapped Paneer Butter Masala (spice 3) for Kadai Paneer (Special), also spice 3. It did not search: it reused a dish from the first search, which had asked for spice 3 or more. The grader caught it, but a user would have got a dish just as hot. *Changed:* `add_to_cart` has a `milder` flag. With it, a swap is refused (`NOT_MILDER`) unless the new dish has a lower spice level, the cart stays as it was, and the refusal tells the AI to search with `max_spice` one lower. Genie sets the flag itself whenever the message asks for less spice ("less spicy", "milder", "kam teekha"), so the AI cannot forget it. MCP clients such as Claude Desktop can set it too. A test replays the live swap: the dish just as spicy is refused, and the AI then swaps in Paneer Butter Masala (Large), spice 1.
 
 ## Where things are
 
