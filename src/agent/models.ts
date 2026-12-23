@@ -157,7 +157,15 @@ export function configuredModels(env: Record<string, string | undefined> = proce
           ? createGoogle({ apiKey })
           : provider === "bedrock"
             ? createAmazonBedrock({ apiKey, region: env.AWS_REGION || "us-east-1" }) // the key works only in its own region
-            : createOpenAICompatible({ name: provider, apiKey, baseURL: COMPATIBLE_URLS[provider], includeUsage: true });
+            : createOpenAICompatible({
+                name: provider,
+                apiKey,
+                baseURL: COMPATIBLE_URLS[provider],
+                includeUsage: true,
+                // OpenAI's newer models refuse tools in Chat Completions while reasoning
+                // is on ("function tools conflict with the default reasoning_effort").
+                ...(provider === "openai" && { transformRequestBody: (body) => ({ ...body, reasoning_effort: "none" }) }),
+              });
       return { name: `${provider}/${model}`, model: create(model) as LanguageModelV4 };
     });
 }
