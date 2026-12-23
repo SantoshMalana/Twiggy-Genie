@@ -12,8 +12,19 @@ export function datasetCases(dir = "data"): Case[] {
     profile: intent.profile,
     turns: [intent.text],
     expect: intent.expect,
+    impossible: IMPOSSIBLE[intent.id],
   }));
 }
+
+/**
+ * Intents the dataset cannot satisfy, checked by searching dishes.json for every
+ * open restaurant in the user's city. Genie passes these by saying so and ordering nothing.
+ */
+const IMPOSSIBLE: Record<number, string> = {
+  5: "no open restaurant in Pune sells paneer biryani",
+  15: "no open restaurant in Delhi sells chicken biryani",
+  29: "no open restaurant in Pune sells chicken biryani",
+};
 
 const bengaluruVeg: Profile = { diet: "veg", allergens: [], city: "Bengaluru", budget: 500 };
 
