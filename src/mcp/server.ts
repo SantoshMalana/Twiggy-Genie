@@ -99,7 +99,8 @@ export function createTwiggyServer(ctx: Ctx): McpServer {
     title: "Add to or change the cart",
     description:
       "Adds a dish, changes a quantity, removes a dish or swaps one for another, then returns the full cart. " +
-      "Refuses dishes that break the user's diet or allergies.",
+      "Refuses dishes that break the user's diet or allergies. " +
+      "For a swap to something less spicy, set milder: true, and the swap is refused unless the new dish is milder.",
     input: addToCartInput,
     output: cartOutput,
     hints: WRITE,

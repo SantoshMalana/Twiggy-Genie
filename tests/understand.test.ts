@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
-  asksForBill, asksForUsual, asksToTrack, isClearYes, mentionsCancel, quantityAsked, quantityEdit, saysWhatToGet, unclearItems,
+  asksForBill, asksForUsual, asksToTrack, isClearYes, mentionsCancel, quantityAsked, quantityEdit, saysWhatToGet,
+  unclearItems, wantsMilder,
 } from "../src/agent/understand";
 
 describe("a clear yes", () => {
@@ -91,4 +92,15 @@ describe("eval run 5: ask or act", () => {
   ])("%j is left to the AI, which may ask", (text) => {
     expect(saysWhatToGet(text)).toBe(false);
   });
+});
+
+describe("eval run 6: a swap that must be milder", () => {
+  test.each(["swap the paneer for something less spicy", "make it milder", "kuch kam teekha do", "something not so spicy instead"])(
+    "%j asks for less spice",
+    (text) => expect(wantsMilder(text)).toBe(true),
+  );
+  test.each(["swap the paneer for something spicier", "one spicy paneer dish please", "swap the dosa for idli"])(
+    "%j does not",
+    (text) => expect(wantsMilder(text)).toBe(false),
+  );
 });

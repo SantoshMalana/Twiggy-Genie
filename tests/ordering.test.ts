@@ -67,6 +67,40 @@ describe("cart", () => {
     expect(swapped.items).toMatchObject([{ dish_id: other.id, quantity: 2 }]);
   });
 
+  test("eval run 6, O25: a swap for something less spicy must lower the spice level", async () => {
+    const ctx = await newUser(db, { diet: "veg", city: "Bengaluru" });
+    // Tadka Cafe 73, as in the live run: Paneer Butter Masala and Kadai Paneer (Special)
+    // are both spice 3, Paneer Butter Masala (Large) is spice 1.
+    await add(ctx, { dish_id: "D1804" });
+    const same = await refusal(add(ctx, { dish_id: "D1824", replace_dish_id: "D1804", milder: true }));
+    expect(same.code).toBe("NOT_MILDER");
+    expect(same.nextStep).toContain("max_spice 2");
+    expect((await viewCart(ctx)).items).toMatchObject([{ dish_id: "D1804", quantity: 1 }]); // unchanged
+
+    const milder = await add(ctx, { dish_id: "D1819", replace_dish_id: "D1804", milder: true });
+    expect(milder.items).toMatchObject([{ dish_id: "D1819", spice_level: 1 }]);
+
+    // Without the flag a swap is a plain swap, as before.
+    expect((await add(ctx, { dish_id: "D1824", replace_dish_id: "D1819" })).items).toMatchObject([{ dish_id: "D1824" }]);
+  });
+
+  test("nothing is milder than a dish with no spice, and the refusal says so", async () => {
+    const ctx = await newUser(db, { diet: "veg", city: "Bengaluru" });
+    const rows = await db
+      .select({ dish: dishes })
+      .from(dishes)
+      .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
+      .where(and(eq(restaurants.city, "Bengaluru"), eq(restaurants.isOpen, true), eq(dishes.vegType, "veg"), eq(dishes.spiceLevel, 0)));
+    const [plain, other] = rows
+      .map((row) => row.dish)
+      .filter((dish, _, all) => all.filter((d) => d.restaurantId === dish.restaurantId).length >= 2)
+      .sort((a, b) => a.restaurantId.localeCompare(b.restaurantId)) as [Dish, Dish];
+    await add(ctx, { dish_id: plain.id });
+    const no = await refusal(add(ctx, { dish_id: other.id, replace_dish_id: plain.id, milder: true }));
+    expect(no.code).toBe("NOT_MILDER");
+    expect(no.message).toContain("already not spicy");
+  });
+
   test("a limit said in chat is remembered even when that dish is refused", async () => {
     const ctx = await newUser(db, { diet: "nonveg" });
     const dairy = await dairyDish();

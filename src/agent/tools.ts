@@ -6,8 +6,11 @@ export type Answer = { ok: boolean; code?: string; message?: string; [key: strin
 
 export interface TwiggyTools {
   call(name: string, input?: object): Promise<Answer>;
-  /** The tools in the AI SDK's format, limited to the names given. */
-  forModel(allowed: (name: string) => boolean): ToolSet;
+  /**
+   * The tools in the AI SDK's format, limited to the names given. `adjust` lets
+   * code add what the user's own words require, such as `milder` on a swap.
+   */
+  forModel(allowed: (name: string) => boolean, adjust?: (name: string, input: object) => object): ToolSet;
   close(): Promise<void>;
 }
 
@@ -51,7 +54,7 @@ export async function connectTools(
   return {
     call,
     close: () => client.close(),
-    forModel: (allowed) =>
+    forModel: (allowed, adjust = (_name, input) => input) =>
       Object.fromEntries(
         tools
           .filter((tool) => allowed(tool.name))
@@ -60,7 +63,7 @@ export async function connectTools(
             dynamicTool({
               description: tool.description,
               inputSchema: jsonSchema(tool.inputSchema as Parameters<typeof jsonSchema>[0]),
-              execute: (input) => call(tool.name, input as object),
+              execute: (input) => call(tool.name, adjust(tool.name, input as object)),
             }),
           ]),
       ),

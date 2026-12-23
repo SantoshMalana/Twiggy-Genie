@@ -19,6 +19,8 @@ export const addToCartInput = z.object({
     .describe("'add' increases the quantity. 'set' makes it exactly this number, as in 'make it two'"),
   replace_dish_id: z.string().trim().optional()
     .describe("For a swap: the dish in the cart to take out. Keeps its quantity unless you give one"),
+  milder: z.boolean().optional()
+    .describe("For a swap the user wants less spicy. The swap is refused unless the new dish is milder than the old one"),
   start_new_cart: z.boolean().default(false)
     .describe("Empty the cart first. Only after the user agrees to change restaurant"),
   diet: z.enum(DIETS).optional()
@@ -112,8 +114,10 @@ export async function addToCart(ctx: Ctx, input: AddToCartInput) {
 
     let quantity = input.quantity ?? 1;
     if (input.replace_dish_id) {
-      const old = await removeItem(tx, cart.id, input.replace_dish_id.toUpperCase());
+      const oldId = input.replace_dish_id.toUpperCase();
+      const old = await removeItem(tx, cart.id, oldId);
       quantity = input.quantity ?? old;
+      if (input.milder) await checkMilder(tx, oldId, found.dish);
     }
     if (quantity < 1) {
       throw new Refusal(
@@ -215,6 +219,24 @@ async function lockOpenCart(tx: Db, userId: string): Promise<CartRow> {
 }
 
 /** Returns the quantity that was removed. */
+/** "Swap it for something less spicy" means a lower spice level, not the same one. */
+async function checkMilder(tx: Db, oldId: string, next: Dish) {
+  const [old] = await tx.select().from(dishes).where(eq(dishes.id, oldId));
+  if (!old || next.spiceLevel < old.spiceLevel) return;
+  if (old.spiceLevel === 0) {
+    throw new Refusal(
+      "NOT_MILDER",
+      `${old.name} is already not spicy at all, so nothing is milder.`,
+      "Tell the user, and keep the dish unless they want something else.",
+    );
+  }
+  throw new Refusal(
+    "NOT_MILDER",
+    `${next.name} has spice level ${next.spiceLevel} and ${old.name} has ${old.spiceLevel}, so it is not milder.`,
+    `Call search_restaurants with max_spice ${old.spiceLevel - 1} and swap in a dish from that, or tell the user nothing milder fits.`,
+  );
+}
+
 async function removeItem(tx: Db, cartId: string, dishId: string): Promise<number> {
   const [item] = await tx
     .delete(cartItems)

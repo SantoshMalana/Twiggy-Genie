@@ -468,3 +468,35 @@ describe("eval run 5: a message that says what to get is acted on", () => {
     expect((await viewCart(ctx)).items).toEqual([]);
   });
 });
+
+describe("eval run 6: 'swap the paneer for something less spicy'", () => {
+  test("live failure O25: the AI swapped in a dish just as spicy, so code refused it and the AI found a milder one", async () => {
+    const ctx = await newUser(db, { diet: "veg", city: "Bengaluru" });
+    await add(ctx, { dish_id: "D1804" }); // Paneer Butter Masala, spice 3, Tadka Cafe 73
+    const model = script(
+      // The live reply: the AI did not ask for milder, and Kadai Paneer (Special) is spice 3 too.
+      [{ tool: "add_to_cart", input: { replace_dish_id: "D1804", dish_id: "D1824", mode: "set", quantity: 1 } }],
+      [{ tool: "search_restaurants", input: { query: "paneer", max_spice: 2 } }],
+      [{ tool: "add_to_cart", input: { replace_dish_id: "D1804", dish_id: "D1819", mode: "set", quantity: 1 } }],
+      preview,
+    );
+    const reply = await chat(ctx, "swap the paneer for something less spicy", model);
+    const refused = reply.parts.find(
+      (part: any) => part.type === "dynamic-tool" && part.toolName === "add_to_cart" && part.output?.code === "NOT_MILDER",
+    );
+    expect(refused).toBeDefined();
+    expect(reply.used).toEqual(["add_to_cart", "search_restaurants", "add_to_cart", "preview_order"]);
+    expect((await viewCart(ctx)).items).toMatchObject([{ dish_id: "D1819", name: "Paneer Butter Masala (Large)", spice_level: 1 }]);
+  });
+
+  test("a swap without 'less spicy' in the message is a plain swap", async () => {
+    const ctx = await newUser(db, { diet: "veg", city: "Bengaluru" });
+    await add(ctx, { dish_id: "D1804" });
+    const model = script(
+      [{ tool: "add_to_cart", input: { replace_dish_id: "D1804", dish_id: "D1824" } }],
+      preview,
+    );
+    await chat(ctx, "swap the paneer butter masala for kadai paneer", model);
+    expect((await viewCart(ctx)).items).toMatchObject([{ dish_id: "D1824" }]);
+  });
+});

@@ -138,3 +138,11 @@ export function saysWhatToGet(text: string): boolean {
     FOOD_HINT.test(text) && !BROWSING.test(text) && !QUESTION.test(text) && !POINTS_BACK.test(text) && !EDIT_WORDS.test(text)
   );
 }
+
+/** "less spicy", "milder", "kam teekha": a swap must then lower the spice level. */
+const MILDER =
+  /\b(less spicy|less hot|milder|mild|not (so |too |that )?spicy|less teekha|kam teekha|kam spicy|kam mirch|teekha nahi)\b/i;
+
+export function wantsMilder(text: string): boolean {
+  return MILDER.test(text);
+}

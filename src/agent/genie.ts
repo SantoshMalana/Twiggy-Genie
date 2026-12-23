@@ -12,7 +12,7 @@ import { instructions } from "./prompt";
 import type { Answer, TwiggyTools } from "./tools";
 import {
   asksForBill, asksForUsual, asksToTrack, isClearYes, mentionsCancel, quantityAsked, quantityEdit, saysWhatToGet,
-  unclearItems,
+  unclearItems, wantsMilder,
 } from "./understand";
 import { orderWaitingForYes, type Waiting } from "./waiting";
 
@@ -207,6 +207,9 @@ class Reply {
       messages,
       tools: this.tools.forModel(
         (name) => name !== "place_order" && (name !== "cancel_order" || mentionsCancel(text)),
+        // "Swap it for something less spicy": code makes the swap prove it is
+        // milder, so the AI cannot swap in a dish just as hot. Live failure O25.
+        (name, input) => (name === "add_to_cart" && "replace_dish_id" in input && wantsMilder(text) ? { ...input, milder: true } : input),
       ),
       stopWhen: [isStepCount(settings.agent.maxSteps), previewShown],
       providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },

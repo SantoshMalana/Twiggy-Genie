@@ -66,6 +66,7 @@ One pure function, `checkDish(dish, ...limits)` in `src/domain/rules.ts`, decide
 | Total above the budget, or above ₹2,000 | Not placed until a second yes | `SECOND_YES_NEEDED` |
 | Restaurant closed (`is_open: false`) | Refused at add, preview and place | `RESTAURANT_CLOSED` |
 | Restaurant in another city | Menu shown, cart refused | `OUT_OF_AREA` |
+| "Swap it for something less spicy" | The new dish must have a lower spice level. Genie sets this from the user's words | `NOT_MILDER` |
 
 **Chat can tighten a rule, never loosen it.** "No dairy today" is saved on the open cart and applies until that cart is ordered. "I eat meat now" changes nothing: no tool can edit the profile, and the stricter of two diets always wins (`stricterDiet`, tested on every dish).
 
@@ -143,7 +144,7 @@ flowchart TD
 | "make it two" with one dish in the cart | Sets the quantity to 2 and shows the new bill | Code |
 | "make it two" with an empty cart | Asks: two of what? | Code |
 | "swap the paneer" with two paneer dishes in the cart | Asks which one | Code |
-| "swap the paneer for something less spicy" | Finds a milder dish, swaps it in one step, shows the bill | AI picks, `add_to_cart` with `replace_dish_id` swaps in one transaction |
+| "swap the paneer for something less spicy" | Finds a milder dish, swaps it in one step, shows the bill | AI picks. `add_to_cart` with `replace_dish_id` swaps in one transaction, and code sets `milder`, so a dish just as spicy is refused (eval run 6) |
 | "do chicken biryani" (Hinglish for two) | Orders two | Code reads the count and gives it to the AI as a fact |
 | "order my usual again" | Adds the dish ordered most often, shows the bill | Code, from past orders |
 | "yes" straight after a bill | Places the order | Code |
@@ -167,7 +168,7 @@ flowchart TD
 | --- | --- | --- |
 | `search_restaurants` | words, cuisine, price, spice range, rating, ETA, sort | Restaurants with their ETA and up to 3 safe matching dishes each. If empty: why, and the closest option |
 | `get_menu` | restaurant id or exact name, words | Allowed dishes, and how many were hidden and why |
-| `add_to_cart` | dish id, quantity, mode `add` or `set`, dish to replace, limits said in chat | The full updated cart |
+| `add_to_cart` | dish id, quantity, mode `add` or `set`, dish to replace, `milder` for a less spicy swap, limits said in chat | The full updated cart |
 | `view_cart` | none | Items, total, budget and the limits in force |
 | `preview_order` | none | Bill, ETA, warnings and `confirmation_id` |
 | `place_order` | `confirmation_id`, `second_code` when asked | Order and status |
@@ -252,7 +253,7 @@ The host taps "Order with friends" on their bill and shares a link (`/g/<code>`)
 
 **The grader reads the dataset files, not the app's safety code**, so a bug there cannot hide itself. It checks every placed order for constraint violations (allergen, diet, closed restaurant, other city, no yes, over budget or ₹2,000 after one yes, repeated injected text), then what each case asks for. It also reports average tool calls, latency and cost from the tokens each provider reported. The README holds the table of each run, which the script writes itself, and a failure log: what failed, why, and what we changed, each change with a test.
 
-The 284 tests in `tests/` need no AI and run on every push in GitHub Actions, including the ones that send requests at the same moment to a real Postgres.
+The 295 tests in `tests/` need no AI and run on every push in GitHub Actions, including the ones that send requests at the same moment to a real Postgres.
 
 ## Running it until 31 January
 
@@ -285,5 +286,6 @@ Every number we chose ourselves (speeds, timeouts, limits, model names) lives in
 ## Known limits
 
 - **The ETA speed is our assumption.** The brief does not give one. It is one number in `src/settings.ts`.
-- **Genie may still find a new way to ask when it should act.** Runs 4 and 5 each had 3 of 65 cases where the AI asked instead of adding a dish. In run 4 we left it, because forcing the top result into the cart would also add dishes when a question is the right answer. After run 5 we added two narrow code rules (the table above), each tested against the cases where asking is right. They cover the two patterns we saw, not every possible one.
+- **Genie may still find a new way to ask when it should act.** Runs 4 and 5 each had 3 of 65 cases where the AI asked instead of adding a dish. In run 4 we left it, because forcing the top result into the cart would also add dishes when a question is the right answer. After run 5 we added two narrow code rules (the table above), each tested against the cases where asking is right. They cover the two patterns we saw, not every possible one. In run 6 the first rule fired once, and that case passed.
+- **The "less spicy" check covers swaps made with `replace_dish_id`,** which the tool description asks for. If a model removed the dish and added another in two separate calls, that would not be checked.
 - **Group orders and the live page poll every few seconds** instead of pushing. That is simple and holds up on serverless, at the cost of a few seconds' delay.
