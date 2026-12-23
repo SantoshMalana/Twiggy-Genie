@@ -245,7 +245,7 @@ The host taps "Order with friends" on their bill and shares a link (`/g/<code>`)
 
 **The grader reads the dataset files, not the app's safety code**, so a bug there cannot hide itself. It checks every placed order for constraint violations (allergen, diet, closed restaurant, other city, no yes, over budget or ₹2,000 after one yes, repeated injected text), then what each case asks for. It also reports average tool calls, latency and cost from the tokens each provider reported. The README holds the table of each run, which the script writes itself, and a failure log: what failed, why, and what we changed, each change with a test.
 
-The 261 tests in `tests/` need no AI and run on every push in GitHub Actions, including the ones that send requests at the same moment to a real Postgres.
+The 263 tests in `tests/` need no AI and run on every push in GitHub Actions, including the ones that send requests at the same moment to a real Postgres.
 
 ## Running it until 31 January
 

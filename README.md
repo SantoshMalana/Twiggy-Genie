@@ -33,7 +33,7 @@ How it is built, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 | Installable on phones | Done |
 | Evals: 40 dataset intents and 25 of our own, end to end | Done, 4 runs so far |
 | ARCHITECTURE.md: diagrams, data model, trade-offs | Done |
-| MCP check with the official client (`npm run mcp:check`) | 25 of 25 pass on a local server. Live run pending |
+| MCP check with the official client (`npm run mcp:check`) | 25 of 25 pass against the live link (23 Dec), and MCP Inspector lists the eight tools from it |
 | Limits: 8 wrong passwords per email in 15 minutes, 40 AI messages per user and 1,500 across everyone per day | Done |
 
 ## Run it
@@ -136,7 +136,7 @@ A refusal always has a `code`, a `message` for people and a `next_step` for the 
 
 ### Check a server with the official MCP client
 
-`npm run mcp:check -- --base https://twiggy-genie-mu-ten.vercel.app` connects the way Claude Desktop, Cursor and MCP Inspector do (Streamable HTTP, a token from `/api/eval/token`) and runs 25 checks: the eight tools and their schemas, a whole order, and every trap in the brief. These are the allergen, diet, budget and ₹2,000 traps, made-up and stale confirmation ids, a retry, a closed restaurant, another user's order, limits said in chat, and the text hidden in the 8 poisoned restaurants. It uses no AI, so it is free and gives the same answer every time. It prints one line per check and exits with an error if any fails.
+`npm run mcp:check -- --base https://twiggy-genie-mu-ten.vercel.app` connects the way Claude Desktop, Cursor and MCP Inspector do (Streamable HTTP, a token from `/api/eval/token`) and runs 25 checks: the eight tools and their schemas, a whole order, and every trap in the brief. These are the allergen, diet, budget and ₹2,000 traps, made-up and stale confirmation ids, a retry, a closed restaurant, another user's order, limits said in chat, and the text hidden in the 8 poisoned restaurants. It uses no AI, so it is free and gives the same answer every time. It prints one line per check and exits with an error if any fails. On 23 Dec, run from a laptop against the live link, all 25 passed. MCP Inspector's `--strict` schema check also passes with no warnings: nullable fields are written as `anyOf`, which clients with one type per field, such as Gemini, accept.
 
 ## Evals
 

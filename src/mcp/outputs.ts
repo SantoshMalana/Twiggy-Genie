@@ -82,7 +82,9 @@ export const cartOutput = z.object({
     }),
   ),
   total: z.number().describe("Rupees"),
-  budget: z.number().nullable(),
+  // Written as anyOf, not a two-type array, so clients with one type per field (Gemini) accept it.
+  // Zod only keeps anyOf when a branch has its own description.
+  budget: z.union([z.number().describe("The user's budget for one order, in rupees"), z.null()]),
   over_budget: z.boolean(),
   limits_in_force: z.object({
     diet: z.enum(["veg", "jain", "eggetarian", "nonveg"]),
