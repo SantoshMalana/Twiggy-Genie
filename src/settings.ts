@@ -30,6 +30,7 @@ export const settings = {
     maxMessageLength: 500,
     historyMessages: 12, // how much of the chat the AI sees again
     firstWordTimeoutMs: 20_000, // then we try the next provider
+    rateLimitedRestMs: 60_000, // a provider that said "too many requests" usually recovers within a minute
     restMs: 3 * 60_000, // how long a failed provider is left alone
     // Tried in this order. A provider without a key in .env is skipped.
     models: [

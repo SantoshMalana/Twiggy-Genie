@@ -243,6 +243,21 @@ describe("AI providers", () => {
     expect(JSON.stringify(second.doStreamCalls[0]!.prompt)).toContain("Mysore Masala Dosa");
   });
 
+  test("a provider that is rate limited rests for one minute, one that breaks rests for three", async () => {
+    const ctx = await newUser(db);
+    const resting = new Map<string, number>();
+    const tooMany = Object.assign(new Error("Too many requests"), { statusCode: 429 });
+    const broken = Object.assign(new Error("Server error"), { statusCode: 500 });
+    const models = [script(tooMany), script(broken), script(addDosa, preview)];
+    const model = chainedModel(models.map((m, i) => ({ name: `p${i}`, model: m })), {
+      timeoutMs: 100, restMs: 180_000, rateLimitedRestMs: 60_000, resting,
+    });
+    const before = Date.now();
+    await chat(ctx, "dosa", model);
+    expect(resting.get("p0")! - before).toBeLessThan(65_000);
+    expect(resting.get("p1")! - before).toBeGreaterThan(170_000);
+  });
+
   test("the reply says which provider answered each step, for the eval report", async () => {
     const ctx = await newUser(db);
     const reply = await chat(ctx, "dosa", chain(script(new Error("429")), script(addDosa, preview)));

@@ -25,9 +25,10 @@ const resting = new Map<string, number>();
  */
 export function chainedModel(
   candidates: Candidate[],
-  options: { timeoutMs: number; restMs: number; resting?: Map<string, number> } = {
+  options: { timeoutMs: number; restMs: number; rateLimitedRestMs?: number; resting?: Map<string, number> } = {
     timeoutMs: settings.agent.firstWordTimeoutMs,
     restMs: settings.agent.restMs,
+    rateLimitedRestMs: settings.agent.rateLimitedRestMs,
   },
 ): LanguageModelV4 {
   const rests = options.resting ?? resting;
@@ -48,8 +49,10 @@ export function chainedModel(
           return await startStream(name, model, call, options.timeoutMs, log);
         } catch (error) {
           if (call.abortSignal?.aborted) throw error; // the user left, so stop
-          rests.set(name, Date.now() + options.restMs);
-          log(errorName(error));
+          const reason = errorName(error);
+          const rest = reason === "HTTP_429" ? (options.rateLimitedRestMs ?? options.restMs) : options.restMs;
+          rests.set(name, Date.now() + rest);
+          log(reason);
         }
       }
       throw new NoModelAvailable("Every AI provider failed or is resting");
