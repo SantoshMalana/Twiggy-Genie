@@ -126,3 +126,18 @@ describe("the eval grader", () => {
     expect(ids.length).toBeGreaterThanOrEqual(64);
   });
 });
+
+test("the swap case passes only when the spicy first pick is replaced by a milder dish", () => {
+  const dishes = [...world.dishes.values()];
+  const hot = dishes.find((d) => d.restaurant_id === "R001" && d.spice_level >= 3)!;
+  const mild = dishes.find((d) => d.restaurant_id === "R001" && d.spice_level < hot.spice_level)!;
+  const added: ToolCall = { name: "add_to_cart", input: { dish_id: hot.id }, output: { ok: true } };
+  const swap = (id: string) => [
+    turn("one spicy dish", [added, bill]),
+    turn("swap it for something less spicy", [bill]),
+    turn("yes", [order("O1", [[id, 1]], 1)]),
+  ];
+  const e = c({ order: "required", swapped_to_milder: true }, { diet: "nonveg", allergens: [], city: "Bengaluru" });
+  expect(grade(e, swap(mild.id), world).problems).toEqual([]);
+  expect(grade(e, swap(hot.id), world).problems.join()).toContain("was not swapped out");
+});

@@ -177,6 +177,12 @@ export const ourCases: Case[] = [
     expect: { asks_clarifying_question: true },
     note: "Nothing in the cart yet.",
   },
+  {
+    id: "O25", source: "ours", profile: { diet: "veg", allergens: [], city: "Bengaluru" },
+    turns: ["one spicy paneer dish please", "swap the paneer for something less spicy"],
+    expect: { order: "required", swapped_to_milder: true },
+    note: "The brief's own example for M4.",
+  },
 ];
 
 export function allCases(): Case[] {

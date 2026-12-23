@@ -9,6 +9,8 @@ import { cuisinePhoto, Photo } from "./photos";
 const CUISINES = ["South Indian", "North Indian", "Biryani", "Street Food", "Chinese", "Desserts", "Healthy", "Seafood"];
 
 const FILTERS = {
+  // Only tightens: a Jain user who taps it still sees only Jain dishes.
+  veg: { label: "Veg only", set: { diet: "veg" } },
   spicy: { label: "Spicy", set: { min_spice: "3" } },
   mild: { label: "Mild", set: { max_spice: "2" } },
   cheap: { label: "Up to ₹200", set: { max_price: "200" } },
@@ -68,6 +70,9 @@ export function Browse({
     };
   }, [query, cuisine, filters, sort]);
 
+  // Someone who is already vegetarian or Jain gets nothing from a Veg only button.
+  const alreadyVeg = ["veg", "jain"].includes(cart?.limits_in_force.diet ?? "");
+
   const toggle = (filter: Filter) => {
     const next = new Set(filters);
     if (next.has(filter)) next.delete(filter);
@@ -126,7 +131,7 @@ export function Browse({
       </div>
 
       <div className="filter-chips" role="group" aria-label="Filters">
-        {(Object.keys(FILTERS) as Filter[]).map((filter) => (
+        {(Object.keys(FILTERS) as Filter[]).filter((filter) => filter !== "veg" || !alreadyVeg).map((filter) => (
           <button key={filter} className="chip" aria-pressed={filters.has(filter)} onClick={() => toggle(filter)}>
             {FILTERS[filter].label}
           </button>

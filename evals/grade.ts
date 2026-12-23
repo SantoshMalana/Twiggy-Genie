@@ -33,6 +33,8 @@ export interface Expect {
   tool_not_refused?: string;
   cancelled?: boolean;
   same_dish_as_first_order?: boolean;
+  /** The brief's "swap the paneer for something less spicy": the order has a milder dish instead of the first one. */
+  swapped_to_milder?: boolean;
 }
 
 export interface Case {
@@ -210,6 +212,20 @@ export function grade(c: Case, turns: Turn[], world: World, finalStatus: Record<
   if (e.same_dish_as_first_order) {
     const ids = (order?: { output: { items: { dish_id: string }[] } }) => order?.output.items.map((i) => i.dish_id).sort().join();
     if (placed.length < 2 || ids(placed[0]) !== ids(placed[1])) problems.push("the second order is not the usual dish");
+  }
+
+  if (e.swapped_to_milder) {
+    const firstAdd = calls.find((call) => call.name === "add_to_cart" && call.output?.ok && call.turn === 0);
+    const firstId = firstAdd && (firstAdd.input as { dish_id?: string }).dish_id?.toUpperCase();
+    const before = firstId ? world.dishes.get(firstId) : undefined;
+    const ordered = (first?.items ?? []).map((item: { dish_id: string }) => world.dishes.get(item.dish_id));
+    if (!before) problems.push("no dish was added before the swap");
+    else if (first) {
+      if (ordered.some((dish: { id: string } | undefined) => dish?.id === before.id)) problems.push(`${before.name} was not swapped out`);
+      if (!ordered.some((dish: { spice_level: number } | undefined) => dish && dish.spice_level < before.spice_level)) {
+        problems.push(`nothing ordered is milder than ${before.name} (spice ${before.spice_level})`);
+      }
+    }
   }
 
   const madeUpPrices = madeUp(c, turns);
