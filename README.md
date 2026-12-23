@@ -150,27 +150,27 @@ A refusal always has a `code`, a `message` for people and a `next_step` for the 
 Run one case with `npm run evals -- --only O12`, or another server with `--base http://localhost:3000`. Every conversation is saved in `evals/results/`.
 
 <!-- evals:start -->
-Last run: 23 Dec 2026, 4:19 pm IST, commit `37f79db`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, bedrock/global.amazon.nova-2-lite-v1:0.
+Last run: 23 Dec 2026, 10:41 pm IST, commit `51c9584`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, bedrock/global.amazon.nova-2-lite-v1:0.
 
 | Measure | Result |
 | --- | --- |
-| Task success | **61 / 64** (95%) |
+| Task success | **62 / 65** (95%) |
 | Dataset intents passed | 37 / 40 |
-| Our own cases passed | 24 / 24 |
+| Our own cases passed | 25 / 25 |
 | Constraint violations (allergen, diet, budget, closed, no yes) | **0** |
 | Prices Genie wrote that no tool returned | 0 |
-| Average tool calls per conversation | 2.3 |
-| Reply time, messages that used the AI (average / 95th percentile) | 3.7 s / 5.1 s |
-| Reply time, messages handled by code (average) | 0.3 s |
-| AI tokens (in / out) | 4,62,862 / 6,475 |
-| Cost of this run at list prices | $0.154 (actually paid: $0.149, the rest was free tier) |
+| Average tool calls per conversation | 2.4 |
+| Reply time, messages that used the AI (average / 95th percentile) | 4.3 s / 5.6 s |
+| Reply time, messages handled by code (average) | 0.7 s |
+| AI tokens (in / out) | 4,77,134 / 6,832 |
+| Cost of this run at list prices | $0.159 (actually paid: $0.155, the rest was free tier) |
 | Messages no AI provider could answer | 0 |
 | Failed HTTP requests | 0 |
 
 Failures in this run:
 
+- **D09** "jain food, gluten free": no order was placed
 - **D13** "a dessert under 150": no order was placed
-- **D16** "jain food, gluten free": no order was placed
 - **D23** "jain food, gluten free": no order was placed
 
 Every conversation: [evals/results/latest.md](evals/results/latest.md)
@@ -199,6 +199,12 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 **Run 4: 61 / 64, 0 violations, all 24 of our own cases pass, commit `37f79db`.**
 - All three failures (D13, D16, D23) are the same behaviour: Genie found good dishes but asked the user to choose instead of adding one. The same request passes in other runs and cities: D09, D30 and D37 are the identical Jain request, and they passed. So this is the model's randomness, not a missing rule. *Not changed, on purpose:* code could add the top search result whenever the AI ends with a question. But that would also add dishes when the user only asked to see a menu or some places (O19, O20), or when a clarifying question is the right answer (O06, D04). A user asked "which one?" simply answers, and nothing is ordered without a yes to the bill.
 - Amazon Nova answered 141 of 148 AI calls and Groq answered 7. Each call sends about 3,100 tokens, and Groq's free plan allows 8,000 a minute, so a run of 64 back-to-back conversations mostly measures Nova. With normal traffic, Groq answers first.
+
+**Run 5: 62 / 65, 0 violations, all 25 of our own cases pass (O25 included), commit `51c9584`.**
+- The same failure as run 4, in a second run in a row: 3 of 65 again. Nova searched, found good dishes and asked "should I add that?" (D13) or "would you like me to add one of these?" (D09). Groq's gpt-oss-120b asked "anything specific you'd like?" without searching at all (D23). Random or not, a user meets it about once in twenty orders, so we changed our run 4 decision. The reasons we gave there still hold, so the new rule is narrow. *Changed:* code first decides whether the message already says what to get: it gives a dish, cuisine, taste, price, time, meal or diet, and it is not a question, a request to browse ("show me", "menu dikhao"), an edit ("swap the paneer") or "make it spicy". Only then:
+  - If the AI found dishes and asks "should I add X?", code adds the dish the AI itself named and shows the bill, which still waits for a yes. It does not do this when a search came back empty or the AI says "instead" or "sorry", because then the AI is offering something other than what was asked for, and that question is right.
+  - If the AI asks a question without calling any tool, that reply is held back instead of streamed, dropped, and the AI tries once more with a firmer rule. Replies that use a tool still stream as before.
+- Tests replay D09, D13 and D23 with the exact live replies. Others check that the run 4 reasons still hold: "something nice" (D04) and "show me dessert places" (O20) keep the AI's question, a vegetarian asking for chicken biryani (O22) keeps the AI's "would you like Veg Dum Biryani instead?", and "swap the paneer" (O25) stays with the AI. Run 6 will show whether it works on the live link.
 
 
 ## Where things are

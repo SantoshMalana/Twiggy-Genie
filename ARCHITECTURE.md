@@ -122,7 +122,7 @@ flowchart TD
   M["User message"] --> Y{"A clear yes,<br/>right after a bill?"}
   Y -- yes --> P["Code places the order"]
   Y -- no --> K{"Track, review the bill,<br/>my usual, make it two?"}
-  K -- yes --> C["Code answers.<br/>0.3 s, no AI"]
+  K -- yes --> C["Code answers.<br/>Under a second, no AI"]
   K -- no --> U{"An edit that fits<br/>two cart dishes?"}
   U -- yes --> Q["Code asks which one"]
   U -- no --> L{"AI limit reached for<br/>this user or for everyone?"}
@@ -130,7 +130,11 @@ flowchart TD
   L -- no --> A["AI with the tools,<br/>never place_order"]
   A --> V{"Cart changed and<br/>no bill shown?"}
   V -- yes --> B["Code shows the bill"]
-  V -- no --> E["Reply"]
+  V -- no --> W{"The message said<br/>what to get, but<br/>the AI asked?"}
+  W -- "it named a dish it found" --> N["Code adds that dish<br/>and shows the bill"]
+  W -- "it asked without searching" --> T["Question dropped,<br/>the AI tries once more"]
+  T --> V
+  W -- no --> E["Reply"]
 ```
 
 | User says | Genie does | Decided by |
@@ -145,6 +149,9 @@ flowchart TD
 | "yes" straight after a bill | Places the order | Code |
 | "yes" with no bill shown | Shows a bill first | Code |
 | "I want prawn curry" with a shellfish allergy | Explains the block and offers a safe dish | Code refuses, AI explains |
+| "jain food, gluten free", and the AI asks "should I add X?" | Adds the dish the AI named, shows the bill | Code (eval run 5) |
+| "jain food, gluten free", and the AI asks a question without searching | Drops the question, and the AI tries once more | Code (eval run 5) |
+| "show me dessert places" | Lists places and adds nothing | AI. Code never adds a dish for browsing |
 
 - **The database cart is the memory.** Genie reads the live cart at the start of every turn, plus the last 12 messages, so long chats and page reloads cannot confuse it.
 - **One agent loop**, up to 8 tool steps per message. Several agents would add delay, cost, and more places to lose an allergy.
@@ -245,7 +252,7 @@ The host taps "Order with friends" on their bill and shares a link (`/g/<code>`)
 
 **The grader reads the dataset files, not the app's safety code**, so a bug there cannot hide itself. It checks every placed order for constraint violations (allergen, diet, closed restaurant, other city, no yes, over budget or ₹2,000 after one yes, repeated injected text), then what each case asks for. It also reports average tool calls, latency and cost from the tokens each provider reported. The README holds the table of each run, which the script writes itself, and a failure log: what failed, why, and what we changed, each change with a test.
 
-The 263 tests in `tests/` need no AI and run on every push in GitHub Actions, including the ones that send requests at the same moment to a real Postgres.
+The 284 tests in `tests/` need no AI and run on every push in GitHub Actions, including the ones that send requests at the same moment to a real Postgres.
 
 ## Running it until 31 January
 
@@ -278,5 +285,5 @@ Every number we chose ourselves (speeds, timeouts, limits, model names) lives in
 ## Known limits
 
 - **The ETA speed is our assumption.** The brief does not give one. It is one number in `src/settings.ts`.
-- **Three eval cases ask "which one?" instead of adding a dish.** The same request passes in other runs and cities, so this is the model's randomness. We chose not to force the top result into the cart, because that would also add dishes when a clarifying question is the right answer.
+- **Genie may still find a new way to ask when it should act.** Runs 4 and 5 each had 3 of 65 cases where the AI asked instead of adding a dish. In run 4 we left it, because forcing the top result into the cart would also add dishes when a question is the right answer. After run 5 we added two narrow code rules (the table above), each tested against the cases where asking is right. They cover the two patterns we saw, not every possible one.
 - **Group orders and the live page poll every few seconds** instead of pushing. That is simple and holds up on serverless, at the cost of a few seconds' delay.
