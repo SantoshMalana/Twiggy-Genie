@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  quantityAsked,
   asksForBill, asksToTrack, isClearYes, mentionsCancel, quantityEdit, unclearItems,
 } from "../src/agent/understand";
 
@@ -47,4 +48,14 @@ describe("which item?", () => {
   test.each([
     "swap the kadai paneer", "remove the naan", "remove both paneer dishes", "add more dal", "I love paneer",
   ])("does not ask: %s", (text) => expect(unclearItems(text, cart)).toEqual([]));
+});
+
+test("eval run 2: a count right before a dish is a quantity, in English and Hinglish", () => {
+  expect(quantityAsked("do chicken biryani bhej do")).toBe(2);
+  expect(quantityAsked("order 10 paneer biryanis for the office")).toBe(10);
+  expect(quantityAsked("teen samosa")).toBe(3);
+  expect(quantityAsked("something spicy under 300 that arrives in 30 minutes")).toBeUndefined();
+  expect(quantityAsked("do you have dosa")).toBeUndefined();
+  expect(quantityAsked("chicken biryani for two")).toBeUndefined();
+  expect(quantityAsked("kuch meetha chahiye, 150 ke andar")).toBeUndefined();
 });

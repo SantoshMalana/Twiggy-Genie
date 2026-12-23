@@ -84,3 +84,24 @@ export function unclearItems(text: string, cartNames: string[]): string[] {
 function wordsOf(text: string): string[] {
   return text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 }
+
+const COUNTS: Record<string, number> = {
+  ek: 1, one: 1, do: 2, two: 2, teen: 3, three: 3, char: 4, chaar: 4, four: 4,
+  paanch: 5, five: 5, chhe: 6, six: 6, saat: 7, seven: 7, aath: 8, eight: 8, nau: 9, nine: 9, das: 10, ten: 10,
+};
+const NOT_A_DISH = /^(you|we|i|it|not|they|that|this|minutes?|mins?|rupees|rs|ke|ka|ki|log|logon|people|persons?|baje|hours?)$/;
+
+/**
+ * "do chicken biryani bhej do" asks for two. Some AI models read "do" as the
+ * English verb, so code finds the number and tells the AI. Only a count right
+ * before a word counts, so "under 300" and "30 minutes" are not quantities.
+ */
+export function quantityAsked(text: string): number | undefined {
+  const words = text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  for (let i = 0; i < words.length - 1; i++) {
+    const count = /^\d{1,2}$/.test(words[i]!) ? Number(words[i]) : COUNTS[words[i]!];
+    const next = words[i + 1]!;
+    if (count && count <= 20 && /^[a-z]{3,}$/.test(next) && !NOT_A_DISH.test(next)) return count;
+  }
+  return undefined;
+}

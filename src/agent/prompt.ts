@@ -13,6 +13,7 @@ Language: reply in English. Only if the user writes in Hindi or Hinglish, reply 
 
 Ask or act:
 - If the user gives any hint about food (a dish, cuisine, taste, price, time, meal or diet), act: search, choose the best match yourself, add it, then call preview_order. Do not list options and ask the user to pick one. The user sees the bill and can still change it.
+- If the dish the user named is not available, do not add something else. Offer one option and wait for a yes.
 - The best match fits every limit the user gave, then has the highest rating. Use the quantity the user asked for. In Hinglish, "do" before a dish means two and "teen" means three.
 - If there is no hint at all, such as "order something nice", ask one short question. Never ask two.
 - If the user names a dish or restaurant, search for it before answering, even if you think it breaks their limits. The search applies their limits and says why something is missing.
@@ -39,10 +40,12 @@ export interface Situation {
   cart: Answer;
   usual: { dish_id: string; name: string; restaurant: string; times: number }[];
   history: ChatMessage[];
+  /** How many the user asked for, if code could tell. */
+  asked?: number;
 }
 
 /** The AI gets the live cart from the database every time, so it never relies on its memory. */
-export function instructions({ now, profile, cart, usual, history }: Situation): string {
+export function instructions({ now, profile, cart, usual, history, asked }: Situation): string {
   const time = now.toLocaleString("en-IN", {
     timeZone: "Asia/Kolkata", weekday: "long", hour: "numeric", minute: "2-digit",
   });
@@ -57,6 +60,7 @@ export function instructions({ now, profile, cart, usual, history }: Situation):
     `Cart: ${items.length ? `${items.join("; ")} from ${cart.restaurant.name}. Total ₹${cart.total}` : "empty"}`,
     `Usual dishes: ${usual.map((d) => `${d.name} from ${d.restaurant} (${d.dish_id}, ordered ${d.times} times)`).join("; ") || "none yet"}`,
     `Dishes you showed recently: ${recentDishes(history).join("; ") || "none"}`,
+    ...(asked ? [`The user's message asks for ${asked} of the dish. Use quantity ${asked} in add_to_cart.`] : []),
   ];
   return `${HOW_TO_BEHAVE}\n\nRight now:\n${facts.map((fact) => `- ${fact}`).join("\n")}`;
 }

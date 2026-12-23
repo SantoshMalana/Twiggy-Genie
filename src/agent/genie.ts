@@ -10,7 +10,7 @@ import { usualDishes } from "../services/orders";
 import { settings } from "../settings";
 import { instructions } from "./prompt";
 import type { Answer, TwiggyTools } from "./tools";
-import { asksForBill, asksToTrack, isClearYes, mentionsCancel, quantityEdit, unclearItems } from "./understand";
+import { asksForBill, asksToTrack, isClearYes, mentionsCancel, quantityAsked, quantityEdit, unclearItems } from "./understand";
 import { orderWaitingForYes, type Waiting } from "./waiting";
 
 /** Answers one message and returns the reply as a stream for the chat page. */
@@ -125,7 +125,7 @@ class Reply {
     const result = streamText({
       model: this.model,
       maxRetries: 0, // our own chain already moves on to the next provider
-      instructions: instructions({ now: this.ctx.now, profile, cart, usual, history: this.history }),
+      instructions: instructions({ now: this.ctx.now, profile, cart, usual, history: this.history, asked: quantityAsked(text) }),
       messages: [...this.history.map(asText).filter((m) => m.content), { role: "user", content: text }],
       tools: this.tools.forModel(
         (name) => name !== "place_order" && (name !== "cancel_order" || mentionsCancel(text)),
