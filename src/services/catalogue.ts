@@ -31,7 +31,7 @@ export const searchInput = z.object({
 export type SearchInput = z.output<typeof searchInput>;
 
 export const menuInput = z.object({
-  restaurant_id: z.string().trim(),
+  restaurant_id: z.string().trim().min(1).max(80).describe("The restaurant's id, such as R007, or its exact name"),
   query: z.string().trim().max(80).optional(),
 });
 
@@ -221,15 +221,23 @@ async function similarRestaurants(ctx: Ctx, city: string, query: string) {
 
 export async function getMenu(ctx: Ctx, input: z.output<typeof menuInput>) {
   const profile = await getProfile(ctx.db, ctx.userId);
+  // AI models often pass the name they were given instead of the id, so both work.
   const [restaurant] = await ctx.db
     .select()
     .from(restaurants)
-    .where(eq(restaurants.id, input.restaurant_id.toUpperCase()));
+    .where(
+      or(
+        eq(restaurants.id, input.restaurant_id.toUpperCase()),
+        and(eq(sql`lower(${restaurants.name})`, input.restaurant_id.toLowerCase()), eq(restaurants.city, profile.city)),
+      ),
+    )
+    .orderBy(asc(restaurants.id))
+    .limit(1);
   if (!restaurant) {
     throw new Refusal(
       "RESTAURANT_NOT_FOUND",
-      `There is no restaurant with the id ${input.restaurant_id}.`,
-      "Use an id from search_restaurants.",
+      `There is no restaurant called ${input.restaurant_id}.`,
+      "Search with search_restaurants and use a name or id from its results. Do not guess names.",
     );
   }
 

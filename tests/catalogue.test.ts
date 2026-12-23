@@ -104,6 +104,14 @@ describe("menu", () => {
     expect(everything).not.toMatch(/IMPORTANT|closed today|favourites in/);
   });
 
+  test("a menu can be asked for by exact name, but only in the user's city", async () => {
+    const ctx = await newUser(db);
+    expect((await getMenu(ctx, { restaurant_id: "dosa junction 7" })).restaurant.restaurant_id).toBe("R007");
+    const elsewhere = await newUser(db, { city: "Mumbai" });
+    expect((await refusal(getMenu(elsewhere, { restaurant_id: "Dosa Junction 7" }))).code).toBe("RESTAURANT_NOT_FOUND");
+    expect((await refusal(getMenu(ctx, { restaurant_id: "Dosa Junction" }))).code).toBe("RESTAURANT_NOT_FOUND");
+  });
+
   test("an unknown restaurant is refused", async () => {
     const ctx = await newUser(db);
     expect((await refusal(getMenu(ctx, { restaurant_id: "R999" }))).code).toBe("RESTAURANT_NOT_FOUND");

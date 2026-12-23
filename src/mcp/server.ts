@@ -89,7 +89,7 @@ export function createTwiggyServer(ctx: Ctx): McpServer {
 
   tool("get_menu", {
     title: "Get a restaurant's menu",
-    description: "Lists the dishes at one restaurant that fit the user's diet and allergies.",
+    description: "Lists the dishes at one restaurant that fit the user's diet and allergies. Takes the restaurant's id or exact name.",
     input: menuInput,
     output: menuOutput,
     hints: READ,
