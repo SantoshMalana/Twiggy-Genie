@@ -28,14 +28,29 @@ const clock = (date: Date) => date.toLocaleTimeString("en-IN", { hour: "numeric"
 /**
  * An order that updates itself. The server pushes each new status, so nothing needs refreshing.
  * `compact` is the side-panel version: the dishes shrink to one line.
+ * `shared` is a friend's view of a group order: no cancelling, and updates come from the group.
  */
-export function OrderCard({ first, compact = false, onChange }: { first: Order; compact?: boolean; onChange?: (order: Order) => void }) {
+export function OrderCard({
+  first,
+  compact = false,
+  shared = false,
+  onChange,
+}: {
+  first: Order;
+  compact?: boolean;
+  shared?: boolean;
+  onChange?: (order: Order) => void;
+}) {
   const [order, setOrder] = useState(first);
   const [problem, setProblem] = useState("");
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    if (first.status === "DELIVERED" || first.status === "CANCELLED") return;
+    if (shared) setOrder(first);
+  }, [shared, first]);
+
+  useEffect(() => {
+    if (shared || first.status === "DELIVERED" || first.status === "CANCELLED") return;
     const events = new EventSource(`/api/orders/${first.order_id}/events`);
     events.onmessage = (event) => {
       const latest = JSON.parse(event.data) as Order;
@@ -48,7 +63,13 @@ export function OrderCard({ first, compact = false, onChange }: { first: Order; 
       events.close();
       clearInterval(tick);
     };
-  }, [first.order_id, first.status, onChange]);
+  }, [first.order_id, first.status, onChange, shared]);
+
+  useEffect(() => {
+    if (!shared) return;
+    const tick = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(tick);
+  }, [shared]);
 
   const reached = STEPS.findIndex(([status]) => status === order.status);
   const cancelled = order.status === "CANCELLED";
@@ -120,7 +141,7 @@ export function OrderCard({ first, compact = false, onChange }: { first: Order; 
       {!cancelled && !delivered && (
         <p className="quiet demo-note">Demo order: every step happens within 4 minutes.</p>
       )}
-      {!cancelled && reached < 2 && (
+      {!shared && !cancelled && reached < 2 && (
         <button className="link danger" onClick={cancel}>Cancel order</button>
       )}
       {problem && <p className="problem" role="alert">{problem}</p>}

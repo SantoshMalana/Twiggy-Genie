@@ -20,6 +20,7 @@ Order food from any AI assistant, over MCP. Built for India AI Open 2026, Round 
 | Real food photos for every dish and cuisine | Done |
 | "Your usual" and "Order again" | Done |
 | Bonus: voice in and out (English and Hindi), Hinglish, time and weather ideas | Done |
+| Bonus: group orders by shared link | Done |
 | Installable on phones | Done |
 | Evals: 40 dataset intents and 24 of our own, end to end | Done, 4 runs so far |
 
@@ -195,6 +196,7 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 | `src/services/catalogue.ts` | Search and menus |
 | `src/services/cart.ts` | The cart and the checks shared with ordering |
 | `src/services/orders.ts` | Preview, place, track and cancel |
+| `src/services/groups.ts` | Group orders: the shared link, friends' picks, and adding them to the host's cart |
 | `src/agent/understand.ts` | Reads a clear yes, "make it two" and unclear requests, without AI |
 | `src/agent/genie.ts` | Answers one chat message. The AI is never given `place_order` |
 | `src/agent/waiting.ts` | Decides whether a "yes" may place an order. The page and the server share it |
@@ -209,7 +211,7 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 | `app/_ui/voice.tsx` | Voice in and out, with the browser's speech tools |
 | `src/domain/weather.ts` | Turns the weather into a food idea, with plain rules |
 | `public/food/` | The food photos and who took them |
-| `src/db/schema.ts` | The 12 tables and the rules Postgres enforces |
+| `src/db/schema.ts` | The 15 tables and the rules Postgres enforces |
 | `src/db/seed.ts` | Loads the dataset into the database |
 | `evals/` | The eval cases, the pretend user and the grader |
 
@@ -221,6 +223,8 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 - **Voice** uses the browser's own speech tools, so no audio reaches our server. It works in Chrome and Edge. Voice never places an order by itself: when a bill is waiting, what you said waits in the box until you tap Send.
 - **Weather ideas** come from plain rules, not AI: rain suggests something hot, heat something cool. The dishes named exist on the menus, and Genie still checks them against your limits.
 - **One-click demo profiles** on the start page ("Peanut allergy, Bengaluru, ₹300") make the safety traps easy to try.
+- **Sweets read "Sweet"**, other dishes show their spice in words and chillies (Mild, Spicy, Very spicy), as on Indian menus. In the dataset the five sweets are exactly the Desserts cuisine, and their spice level of 0 or 1 means nothing; search filters still use the real numbers.
+- **Group orders.** "Order with friends" on the bill makes a link. A friend opens it, says what they eat (a guest login is enough), gives a name and picks dishes. They only see dishes that suit **their own** diet and allergies **and the host's**, because everything ends up in the host's cart and the host's delivery bag. Picks wait in the group until the host adds them; each one then goes through the same cart code and checks as any other dish, and the friend's own limits are checked once more. The host sees the bill and says yes as usual. Everyone in the group can follow the order and sees their own share of the total.
 
 ### Credits
 
@@ -241,4 +245,4 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 | Date | Tool | What it was used for |
 | --- | --- | --- |
 | 22 Dec 2026 | Claude | Architecture, dataset analysis, and first version of the database, safety rules, services, web API, MCP server, chat agent and tests |
-| 23 Dec 2026 | Claude | First version of the web page, guest login and live order tracking. Amazon Bedrock as one more provider. The eval cases, runner and grader. Redesign of the page: food photos picked by looking at each one, bill and refusal cards, tool trail, voice, weather ideas, Browse, My orders, profile and connect dialogs |
+| 23 Dec 2026 | Claude | First version of the web page, guest login and live order tracking. Amazon Bedrock as one more provider. The eval cases, runner and grader. Redesign of the page: food photos picked by looking at each one, bill and refusal cards, tool trail, voice, weather ideas, Browse, My orders, profile and connect dialogs. A second review of every screen on desktop and phone, with fixes. Group orders: design, service, tests and screens |

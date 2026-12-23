@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   boolean, check, doublePrecision, foreignKey, index, integer, jsonb, pgEnum,
-  pgTable, text, timestamp, unique, uniqueIndex, uuid,
+  pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
 // Money is stored in paise as whole numbers, so totals never pick up rounding errors.
@@ -173,6 +173,48 @@ export const orderEvents = pgTable("order_events", {
   status: orderStatusEnum("status").notNull(),
   effectiveAt: timestamp("effective_at", { withTimezone: true }).notNull(),
 }, (t) => [unique("one_row_per_status").on(t.orderId, t.status)]);
+
+// ---------- Group orders ----------
+
+/**
+ * A shared link that lets friends pick dishes for the host's cart. Picks wait
+ * here until the host adds them, and then go through the normal cart checks.
+ * The group belongs to one cart, so the order it ends in is that cart's order.
+ */
+export const groups = pgTable("groups", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  code: text("code").notNull().unique("group_code"), // the secret part of the link
+  hostId: uuid("host_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  cartId: uuid("cart_id").notNull().references(() => carts.id, { onDelete: "cascade" }),
+  restaurantId: text("restaurant_id").notNull().references(() => restaurants.id),
+  hostName: text("host_name").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  closedAt: timestamp("closed_at", { withTimezone: true }),
+  createdAt: createdAt(),
+}, (t) => [uniqueIndex("one_group_per_cart").on(t.cartId)]);
+
+export const groupMembers = pgTable("group_members", {
+  groupId: uuid("group_id").notNull().references(() => groups.id, { onDelete: "cascade" }),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  joinedAt: createdAt(),
+}, (t) => [primaryKey({ columns: [t.groupId, t.userId] })]);
+
+export const groupPicks = pgTable("group_picks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  groupId: uuid("group_id").notNull(),
+  userId: uuid("user_id").notNull(),
+  dishId: text("dish_id").notNull().references(() => dishes.id),
+  quantity: integer("quantity").notNull(),
+  // Set when the host adds this pick to the cart. After that it cannot change.
+  addedToCartAt: timestamp("added_to_cart_at", { withTimezone: true }),
+}, (t) => [
+  // Only a member can have picks, and leaving the group removes them.
+  foreignKey({ columns: [t.groupId, t.userId], foreignColumns: [groupMembers.groupId, groupMembers.userId] })
+    .onDelete("cascade"),
+  unique("one_pick_per_dish").on(t.groupId, t.userId, t.dishId),
+  check("pick_quantity_1_to_20", sql`${t.quantity} between 1 and 20`),
+]);
 
 // ---------- Chat ----------
 

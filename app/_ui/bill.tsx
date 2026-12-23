@@ -17,14 +17,19 @@ export function Bill({
   cart,
   busy,
   latest,
+  group,
   onQuantity,
   onReview,
+  onGroup,
 }: {
   cart: Cart | null;
   busy: boolean;
   latest?: Order | null;
+  /** The host's open group order, if any: how many friends joined and how many picks wait. */
+  group?: { friends: number; waiting: number } | null;
   onQuantity: (dishId: string, quantity: number) => void;
   onReview: () => void;
+  onGroup: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const changed = useChangedLines(cart);
@@ -88,6 +93,17 @@ export function Bill({
               </div>
             )}
             <button className="review" disabled={busy} onClick={() => { setOpen(false); onReview(); }}>Review order</button>
+            <button className="group-button" onClick={() => { setOpen(false); onGroup(); }}>
+              <Icon name="people" size={18} />
+              {group ? (
+                <span>
+                  Group order: {group.friends} {group.friends === 1 ? "friend" : "friends"}
+                  {group.waiting > 0 && <b> · {group.waiting} {group.waiting === 1 ? "pick" : "picks"} waiting</b>}
+                </span>
+              ) : (
+                <span>Order with friends</span>
+              )}
+            </button>
           </>
         )}
         {checks.length > 0 && (

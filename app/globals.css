@@ -444,6 +444,60 @@ code { font: 0.88em ui-monospace, Consolas, monospace; background: var(--table);
 
 /* ---------- Phones ---------- */
 
+/* ---------- Group orders ---------- */
+
+.group-button {
+  display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.6rem; padding: 0.5rem 0.9rem;
+  border: 1px dashed var(--leaf-light); border-radius: 0.5rem; color: var(--leaf); background: #f4f9f2;
+}
+.group-button:hover { background: #e9f3e7; }
+.group-button b { color: #8a5a00; }
+
+.group-start, .group-host { display: grid; gap: 0.9rem; width: 100%; }
+.group-promises { display: grid; gap: 0.4rem; font-size: 0.92rem; }
+.group-promises li { display: flex; gap: 0.45rem; align-items: flex-start; }
+.group-promises .icon { color: var(--leaf-light); margin-top: 0.2rem; flex: none; }
+.group-start .go { justify-self: start; }
+.share { display: grid; gap: 0.5rem; background: var(--table); border-radius: 0.6rem; padding: 0.75rem 0.85rem; }
+.share code { font-size: 0.88rem; overflow-wrap: anywhere; }
+.share-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.share-buttons a { text-decoration: none; color: inherit; }
+.members { display: grid; gap: 0.75rem; }
+.members > li { border-top: 1px dashed var(--line); padding-top: 0.6rem; display: grid; gap: 0.35rem; }
+.member-head { display: flex; justify-content: space-between; gap: 1rem; }
+.pick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.6rem; align-items: center; font-size: 0.95rem; }
+.pick .thumb { width: 2.2rem; height: 2.2rem; }
+.tag { font-size: 0.78rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: #fff4d1; color: #8a5a00; white-space: nowrap; display: inline-flex; gap: 0.2rem; align-items: center; }
+.tag.done { background: #e3f1e6; color: var(--leaf); }
+.group-result { display: grid; gap: 0.35rem; font-size: 0.92rem; background: #f4f9f2; border-radius: 0.6rem; padding: 0.7rem 0.85rem; }
+.group-result p { display: flex; gap: 0.4rem; align-items: flex-start; }
+.group-result .icon { flex: none; margin-top: 0.2rem; color: var(--leaf-light); }
+.group-result .refused { color: var(--chilli); }
+.group-result .refused .icon { color: var(--chilli); }
+.group-actions { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+.group-state { background: var(--paper); border-radius: 0.6rem; padding: 0.8rem 1rem; border-left: 5px solid var(--leaf-light); }
+
+/* A friend's page from the link */
+.group-page { min-height: 100svh; display: grid; grid-template-rows: auto 1fr; }
+.group-page .bar { grid-area: auto; }
+.group-page .brand { color: #fff; text-decoration: none; font-weight: 700; font-family: var(--display); }
+.bar-title { margin-left: auto; color: #e3f1e6; }
+.group-page main { width: min(72rem, 100%); margin: 0 auto; padding: 1.5rem clamp(1rem, 3vw, 2rem) 3rem; display: grid; gap: 1.25rem; align-content: start; }
+.invite h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); }
+.join { display: grid; gap: 0.8rem; justify-items: start; background: var(--paper); border-radius: 0.8rem; padding: 1.1rem 1.2rem; max-width: 34rem; }
+.join .field { width: 100%; }
+.group-body { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1.5rem; align-items: start; }
+.group-body h2 { font-size: 1.3rem; margin-bottom: 0.7rem; }
+.my-picks { position: sticky; top: 1rem; border-radius: 0.2rem; }
+.my-picks ul { display: grid; gap: 0.5rem; }
+.group-order { display: grid; gap: 0.75rem; }
+.share-line { font-size: 1.05rem; }
+.invite-banner {
+  display: flex; gap: 0.6rem; align-items: flex-start; background: rgb(255 255 255 / 0.12); border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 0.7rem; padding: 0.75rem 0.9rem; font-size: 1rem; max-width: 34rem;
+}
+.invite-banner .icon { flex: none; margin-top: 0.2rem; color: var(--turmeric); }
+
 @media (max-width: 56rem) {
   .hero { grid-template-columns: minmax(0, 1fr); }
   .spread { order: -1; justify-items: stretch; }
@@ -475,6 +529,8 @@ code { font: 0.88em ui-monospace, Consolas, monospace; background: var(--table);
   .send .icon { display: block; }
   .search-row select { padding: 0 0.5rem; max-width: 7.5rem; }
   .toasts { bottom: 5rem; width: max-content; max-width: 90vw; }
+  .group-body { grid-template-columns: minmax(0, 1fr); }
+  .my-picks { position: static; order: -1; display: grid; }
 }
 
 @media (prefers-reduced-motion: reduce) {

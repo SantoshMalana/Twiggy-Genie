@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { api } from "./api";
+import { InviteBanner } from "./group";
 import { Icon, Leaf } from "./icons";
 import { Photo } from "./photos";
 import { ProfileSentence, type ProfileInput } from "./profile-sentence";
@@ -15,8 +16,8 @@ const DEMOS: { label: string; profile: ProfileInput }[] = [
   { label: "Non-veg, no shellfish, Hyderabad", profile: { diet: "nonveg", city: "Hyderabad", allergens: ["shellfish"], budget: 800 } },
 ];
 
-/** What a new visitor sees: fill in one sentence and start ordering. */
-export function Start() {
+/** What a new visitor sees: fill in one sentence and start ordering. From a group link, `invite` is its code. */
+export function Start({ invite }: { invite?: string }) {
   const [mode, setMode] = useState<"guest" | "signup" | "login">("guest");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -68,6 +69,7 @@ export function Start() {
 
       <section className="hero">
         <div className="pitch">
+          {invite && <InviteBanner code={invite} />}
           {mode === "login" ? (
             <form
               className="sentence"

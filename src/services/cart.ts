@@ -67,7 +67,8 @@ export async function openCartLimits(ctx: Ctx): Promise<FoodLimits[]> {
   return cart ? [chatLimits(cart)] : [];
 }
 
-function chatLimits(cart: CartRow): FoodLimits {
+/** Limits said in chat for this cart, such as "no peanuts today". Group orders check them too. */
+export function chatLimits(cart: CartRow): FoodLimits {
   return { diet: cart.extraDiet ?? undefined, allergens: cart.extraAllergens };
 }
 

@@ -28,6 +28,14 @@ export const REFUSAL_STATUS = {
   ALREADY_PLACED: 409,
   ORDER_NOT_FOUND: 404,
   TOO_LATE_TO_CANCEL: 409,
+  // Group orders
+  GROUP_NOT_FOUND: 404,
+  GROUP_CLOSED: 409,
+  GROUP_FULL: 409,
+  NOT_IN_GROUP: 403,
+  HOST_ONLY: 403,
+  HOST_USES_OWN_CART: 409,
+  PICK_IN_CART: 409,
 } as const;
 
 export type RefusalCode = keyof typeof REFUSAL_STATUS;

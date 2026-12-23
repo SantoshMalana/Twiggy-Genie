@@ -18,6 +18,11 @@ export const settings = {
     },
   },
   tokenDays: { login: 7, mcp: 60, eval: 7 },
+  group: {
+    hours: 3, // a group link stops working after this
+    maxMembers: 8, // friends, not counting the host
+    nameLength: 30,
+  },
   search: {
     defaultLimit: 5,
     maxLimit: 10,

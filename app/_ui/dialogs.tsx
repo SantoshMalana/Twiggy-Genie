@@ -6,7 +6,7 @@ import { api, type Profile } from "./api";
 import { Icon } from "./icons";
 
 /** The browser's own dialog, which handles focus and the Escape key for us. */
-function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
@@ -146,7 +146,7 @@ export function ProfileDialog({ profile, onClose, onSaved }: {
 }
 
 /** Copy text, and say so for a moment. */
-function CopyButton({ text, label }: { text: string; label: string }) {
+export function CopyButton({ text, label }: { text: string; label: string }) {
   const [done, setDone] = useState(false);
   return (
     <button

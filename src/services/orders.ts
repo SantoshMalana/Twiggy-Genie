@@ -209,6 +209,12 @@ async function createOrder(
   return order!;
 }
 
+/** The order placed from a cart, if there is one. A group order shows it to every member. */
+export async function orderOfCart(ctx: Ctx, cartId: string) {
+  const order = await orderFromCart(ctx.db, cartId);
+  return order ? showOrder(ctx, order) : null;
+}
+
 // ---------- Track and cancel ----------
 
 export async function trackOrder(ctx: Ctx, input: z.output<typeof orderIdInput>) {

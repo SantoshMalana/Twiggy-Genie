@@ -3,12 +3,13 @@
 import type { UIMessage } from "ai/ui";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { WeatherHint } from "@/src/domain/weather";
-import { api, type Cart, type Found, type Order, type Profile } from "./api";
+import { api, type Cart, type Found, type Group, type Order, type Profile } from "./api";
 import { Bill } from "./bill";
 import { Browse } from "./browse";
 import { Chat, useGenie } from "./chat";
 import { baseName, type ShownDish } from "./dish-card";
 import { ConnectDialog, ProfileDialog } from "./dialogs";
+import { GroupDialog } from "./group";
 import { Icon, Leaf } from "./icons";
 import { moment } from "./moments";
 import { Orders } from "./orders";
@@ -18,7 +19,7 @@ import { Toasts, useToasts } from "./toasts";
 export function Shop({ profile: first, saved }: { profile: Profile; saved: UIMessage[] }) {
   const [profile, setProfile] = useState(first);
   const [view, setView] = useState<"chat" | "browse" | "orders">("chat");
-  const [dialog, setDialog] = useState<"profile" | "connect" | null>(null);
+  const [dialog, setDialog] = useState<"profile" | "connect" | "group" | null>(null);
   const [menu, setMenu] = useState(false);
   const [cart, setCart] = useState<Cart | null>(null);
   const [changing, setChanging] = useState(false);
@@ -52,6 +53,22 @@ export function Shop({ profile: first, saved }: { profile: Profile; saved: UIMes
     .flatMap((message) => message.parts)
     .filter((part) => part.type === "dynamic-tool" && part.state === "output-available").length;
   useEffect(refresh, [refresh, finished, profile]);
+
+  // The host's group order, so the bill can say how many friends' picks are waiting.
+  const [group, setGroup] = useState<{ friends: number; waiting: number } | null>(null);
+  const hasGroup = group !== null;
+  useEffect(() => {
+    if (dialog === "group") return;
+    const load = () =>
+      api<{ group: Group | null }>("/api/groups").then(
+        ({ group: mine }) => setGroup(mine && { friends: mine.members.length, waiting: mine.waiting_picks }),
+        () => setGroup(null),
+      );
+    load();
+    if (!hasGroup) return;
+    const timer = setInterval(load, 8000);
+    return () => clearInterval(timer);
+  }, [dialog, finished, hasGroup]);
 
   // The newest order from the last few hours, shown live in the bill panel while the cart is empty.
   const [latest, setLatest] = useState<Order | null>(null);
@@ -107,6 +124,7 @@ export function Shop({ profile: first, saved }: { profile: Profile; saved: UIMes
           {menu && (
             <div className="menu" role="menu" onClick={() => setMenu(false)}>
               <button role="menuitem" onClick={() => setDialog("profile")}>Diet, allergies and address</button>
+              <button role="menuitem" onClick={() => setDialog("group")}>Order with friends</button>
               <button role="menuitem" onClick={() => setDialog("connect")}>Use in Claude</button>
               <button role="menuitem" onClick={logOut}>Log out</button>
             </div>
@@ -145,12 +163,15 @@ export function Shop({ profile: first, saved }: { profile: Profile; saved: UIMes
         cart={cart}
         latest={view === "orders" ? null : latest}
         busy={changing || genie.status !== "ready"}
+        group={group}
         onQuantity={setQuantity}
         onReview={review}
+        onGroup={() => setDialog("group")}
       />
 
       <Toasts toasts={toasts.list} />
 
+      {dialog === "group" && <GroupDialog onClose={() => setDialog(null)} onCartChanged={refresh} />}
       {dialog === "profile" && (
         <ProfileDialog
           profile={profile}
