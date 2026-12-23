@@ -1,10 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
 import { hash, verify } from "@node-rs/argon2";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, count, eq, gt, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import { parseAllergies } from "../domain/allergens";
 import type { Db } from "../db/client";
-import { profiles, restaurants, tokens, users } from "../db/schema";
+import { loginFailures, profiles, restaurants, tokens, users } from "../db/schema";
 import { centreOf } from "../domain/eta";
 import { DIETS, type Diet } from "../domain/rules";
 import { settings } from "../settings";
@@ -77,15 +77,32 @@ export async function signUp(db: Db, input: z.output<typeof signUpInput>): Promi
   });
 }
 
-export async function logIn(db: Db, input: z.output<typeof logInInput>): Promise<string> {
-  const [user] = await db.select().from(users).where(eq(users.email, input.email));
+export async function logIn(db: Db, input: z.output<typeof logInInput>, now = new Date()): Promise<string> {
+  // Guessing is slowed down per email, the same for real and unknown emails.
+  const { maxFailures, windowMinutes } = settings.login;
+  const since = new Date(now.getTime() - windowMinutes * 60_000);
+  const [recent] = await db
+    .select({ failures: count() })
+    .from(loginFailures)
+    .where(and(eq(loginFailures.email, input.email), gt(loginFailures.at, since)));
+  if ((recent?.failures ?? 0) >= maxFailures) {
+    throw new Refusal(
+      "TOO_MANY_ATTEMPTS",
+      `Too many wrong passwords for this email. Try again in ${windowMinutes} minutes.`,
+      "Wait, then try again.",
+    );
+  }
 
+  const [user] = await db.select().from(users).where(eq(users.email, input.email));
   // Check a password even when the email is unknown. Otherwise the faster reply
   // would reveal which emails have accounts.
   const correct = await verify(user?.passwordHash ?? (await unusedHash()), input.password);
   if (!user?.passwordHash || !correct) {
+    await db.insert(loginFailures).values({ email: input.email, at: now });
+    await db.delete(loginFailures).where(lt(loginFailures.at, new Date(now.getTime() - 24 * 3_600_000)));
     throw new Refusal("WRONG_LOGIN", "The email or password is wrong.", "Try again or sign up.");
   }
+  await db.delete(loginFailures).where(eq(loginFailures.email, input.email));
   return user.id;
 }
 

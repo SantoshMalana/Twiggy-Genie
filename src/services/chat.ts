@@ -30,16 +30,27 @@ export async function saveMessage(ctx: Ctx, message: Pick<ChatMessage, "role" | 
 }
 
 /**
- * Stops one visitor from using up the free AI quota for everyone. Messages that
- * need no AI, such as "yes" and "where is my order", are always answered.
+ * Stops one visitor, or a crowd of new users, from using up the AI budget.
+ * Messages that need no AI, such as "yes" and "where is my order", are always
+ * answered. Returns whose limit was reached, or null.
  */
-export async function aiLimitReached(ctx: Ctx): Promise<boolean> {
+export async function aiLimitReached(ctx: Ctx): Promise<"user" | "everyone" | null> {
   const dayAgo = new Date(ctx.now.getTime() - 24 * 60 * 60 * 1000);
-  const [row] = await ctx.db
-    .select({ sent: count() })
-    .from(messages)
-    .where(
-      and(eq(messages.userId, ctx.userId), eq(messages.role, "user"), gt(messages.createdAt, dayAgo)),
-    );
-  return row!.sent > settings.agent.messagesPerDay; // the message being answered is already saved
+  const sentBy = async (onlyThisUser: boolean) => {
+    const [row] = await ctx.db
+      .select({ sent: count() })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.role, "user"),
+          gt(messages.createdAt, dayAgo),
+          onlyThisUser ? eq(messages.userId, ctx.userId) : undefined,
+        ),
+      );
+    return row!.sent;
+  };
+  // The message being answered is already saved, hence "more than".
+  if ((await sentBy(true)) > settings.agent.messagesPerDay) return "user";
+  if ((await sentBy(false)) > settings.agent.messagesPerDayForEveryone) return "everyone";
+  return null;
 }

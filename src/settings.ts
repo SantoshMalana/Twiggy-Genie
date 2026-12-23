@@ -18,6 +18,10 @@ export const settings = {
     },
   },
   tokenDays: { login: 7, mcp: 60, eval: 7 },
+  login: {
+    maxFailures: 8, // wrong passwords for one email...
+    windowMinutes: 15, // ...within this time, then that email waits this long
+  },
   group: {
     hours: 3, // a group link stops working after this
     maxMembers: 8, // friends, not counting the host
@@ -32,6 +36,9 @@ export const settings = {
   agent: {
     maxSteps: 8, // most rounds of tool use in one reply
     messagesPerDay: 40, // per user, so one visitor cannot use up the free quota
+    // Across everyone. Anyone can make new users, so this is what really protects
+    // the AI budget. One eval run sends about 150 messages.
+    messagesPerDayForEveryone: 1500,
     maxMessageLength: 500,
     historyMessages: 12, // how much of the chat the AI sees again
     firstWordTimeoutMs: 20_000, // then we try the next provider

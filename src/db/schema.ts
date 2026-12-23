@@ -41,6 +41,13 @@ export const profiles = pgTable(
   (t) => [check("budget_is_positive", sql`${t.budgetPaise} > 0`)],
 );
 
+/** Wrong passwords, so guessing can be slowed down. Kept for a day, then deleted. */
+export const loginFailures = pgTable("login_failures", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: text("email").notNull(),
+  at: timestamp("at", { withTimezone: true }).notNull(),
+}, (t) => [index("login_failures_by_email").on(t.email, t.at)]);
+
 export const tokens = pgTable("tokens", {
   // We store only a hash, so a leaked database does not leak working tokens.
   tokenHash: text("token_hash").primaryKey(),
@@ -224,4 +231,7 @@ export const messages = pgTable("messages", {
   role: text("role").notNull(),
   parts: jsonb("parts").notNull(),
   createdAt: createdAt(),
-}, (t) => [index("messages_by_user").on(t.userId, t.createdAt)]);
+}, (t) => [
+  index("messages_by_user").on(t.userId, t.createdAt),
+  index("messages_by_time").on(t.createdAt), // for the daily cap across all users
+]);

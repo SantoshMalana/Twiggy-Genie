@@ -127,9 +127,12 @@ class Reply {
   // ---------- Handled by the AI ----------
 
   private async askTheModel(text: string, cart: Answer) {
-    if (await aiLimitReached(this.ctx)) {
+    const limit = await aiLimitReached(this.ctx);
+    if (limit) {
       return this.say(
-        `You have used your ${settings.agent.messagesPerDay} AI messages for today. ` +
+        (limit === "user"
+          ? `You have used your ${settings.agent.messagesPerDay} AI messages for today. `
+          : "Genie's AI has answered as many messages as it can today, across everyone, to keep this demo free. ") +
           "You can still pick dishes from Browse, and I can still place and track your order.",
       );
     }
