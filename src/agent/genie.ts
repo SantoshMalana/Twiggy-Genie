@@ -151,6 +151,16 @@ class Reply {
     // The bill and the question always come from code, so every order looks the
     // same and the "yes" that follows can only mean one thing.
     const steps = await result.steps;
+    this.writer.write({
+      type: "message-metadata",
+      messageMetadata: {
+        llm: steps.map((step) => ({
+          model: step.response.modelId,
+          input: step.usage.inputTokens ?? 0,
+          output: step.usage.outputTokens ?? 0,
+        })),
+      },
+    });
     const used = steps.flatMap(resultsOf);
     const lastChange = used.findLastIndex(({ name, answer }) => name === "add_to_cart" && answer.ok);
     const lastPreview = used.findLastIndex(({ name, answer }) => name === "preview_order" && answer.ok);

@@ -45,7 +45,7 @@ export function chainedModel(
         const log = (result: string, extra = {}) =>
           logEvent({ kind: "llm", name, result, ms: Date.now() - started, ...extra });
         try {
-          return await startStream(model, call, options.timeoutMs, log);
+          return await startStream(name, model, call, options.timeoutMs, log);
         } catch (error) {
           if (call.abortSignal?.aborted) throw error; // the user left, so stop
           rests.set(name, Date.now() + options.restMs);
@@ -62,6 +62,7 @@ type StreamResult = Awaited<ReturnType<LanguageModelV4["doStream"]>>;
 
 /** Waits for the first real word or tool call. Until then, nothing has been shown and we may switch. */
 async function startStream(
+  name: string,
   model: LanguageModelV4,
   call: CallOptions,
   timeoutMs: number,
@@ -89,6 +90,8 @@ async function startStream(
       held.push(value);
       if (!["stream-start", "response-metadata", "raw", "ping"].includes(value.type)) break;
     }
+    // Says which provider answered, so the evals can report it and work out the cost.
+    held.splice(held.length - 1, 0, { type: "response-metadata", modelId: name });
     return { result, reader, held };
   };
 

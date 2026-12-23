@@ -56,8 +56,13 @@ async function chat(ctx: Awaited<ReturnType<typeof newUser>>, text: string, mode
   const { token } = await createToken(db, ctx.userId, "login");
   const tools = await connectTools(mcpEndpoint(() => db), token);
   let parts: any[] = [];
-  for await (const message of readUIMessageStream({ stream: genie(ctx, tools, model, text) })) parts = message.parts;
+  let metadata: any;
+  for await (const message of readUIMessageStream({ stream: genie(ctx, tools, model, text) })) {
+    parts = message.parts;
+    metadata = message.metadata;
+  }
   return {
+    metadata,
     text: parts.filter((part) => part.type === "text").map((part) => part.text).join("\n"),
     used: parts.filter((part) => part.type === "dynamic-tool").map((part) => part.toolName as string),
     parts,
@@ -236,6 +241,13 @@ describe("AI providers", () => {
     expect((await viewCart(ctx)).items).toMatchObject([{ dish_id: "D0001", quantity: 1 }]);
     // The second provider was told what the first one had already done.
     expect(JSON.stringify(second.doStreamCalls[0]!.prompt)).toContain("Mysore Masala Dosa");
+  });
+
+  test("the reply says which provider answered each step, for the eval report", async () => {
+    const ctx = await newUser(db);
+    const reply = await chat(ctx, "dosa", chain(script(new Error("429")), script(addDosa, preview)));
+    expect(reply.metadata.llm.map((step: { model: string }) => step.model)).toEqual(["p1", "p1"]);
+    expect(reply.metadata.llm[0].input).toBeGreaterThan(0);
   });
 
   test("a provider that never answers is given up on, then left alone", async () => {
