@@ -167,7 +167,7 @@ export function Chat({ genie, cart, busy: changing, onQuantity, weather, ideas, 
           </p>
         )}
         {!busy && lastReply && lastReply === messages.at(-1) && (
-          <QuickReplies message={lastReply} waiting={waiting} send={send} focus={() => box.current?.focus()} />
+          <QuickReplies message={lastReply} waiting={waiting} cart={cart} send={send} focus={() => box.current?.focus()} />
         )}
         {error && <p className="problem" role="alert">{readable(error)}</p>}
       </div>
@@ -284,14 +284,17 @@ function GenieMessage({
 }
 
 /** Buttons for the likely next step, so nobody has to type "yes". */
-function QuickReplies({ message, waiting, send, focus }: { message: UIMessage; waiting: boolean; send: (text: string) => void; focus: () => void }) {
+function QuickReplies({ message, waiting, cart, send, focus }: { message: UIMessage; waiting: boolean; cart: Cart | null; send: (text: string) => void; focus: () => void }) {
   const tools = message.parts.filter((part) => part.type === "dynamic-tool") as unknown as ToolPart[];
   const order = tools.findLast((t) => ["place_order", "track_order"].includes(t.toolName) && t.output?.ok)?.output as Order | undefined;
+  const askedAgain = tools.some((t) => t.toolName === "place_order" && t.output?.code === "SECOND_YES_NEEDED");
+  // "Make it two" only makes sense for a single dish ordered once.
+  const justOne = cart?.items.length === 1 && cart.items[0]!.quantity === 1;
   if (waiting) {
     return (
       <div className="answers">
-        <button className="go" onClick={() => send("yes")}>Yes, place the order</button>
-        <button className="chip" onClick={() => send("make it two")}>Make it two</button>
+        <button className="go" onClick={() => send("yes")}>{askedAgain ? "Yes, still place it" : "Yes, place the order"}</button>
+        {justOne && <button className="chip" onClick={() => send("make it two")}>Make it two</button>}
         <button className="chip" onClick={() => send("something cheaper")}>Something cheaper</button>
         <button className="chip" onClick={focus}>Change something</button>
       </div>

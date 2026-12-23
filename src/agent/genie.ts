@@ -184,6 +184,10 @@ class Reply {
     const lastPreview = used.findLastIndex(({ name, answer }) => name === "preview_order" && answer.ok);
     if (lastPreview > lastChange) return this.say(askToConfirm(used[lastPreview]!.answer));
     if (lastChange >= 0 && used[lastChange]!.answer.items.length > 0) return this.preview();
+    // The AI offered to place an order but showed no bill. A "yes" must always
+    // answer a bill, so code shows the cart's bill now.
+    const offered = OFFERS_TO_ORDER.test(steps.at(-1)?.text ?? "");
+    if (lastChange < 0 && offered && cart.items?.length > 0) return this.preview();
     if (!steps.some((step) => step.text.trim())) {
       this.say("Sorry, I did not get that. Tell me a dish, a cuisine or a budget, and I will find something.");
     }
@@ -209,6 +213,9 @@ class Reply {
 }
 
 // ---------- Reading the steps ----------
+
+/** "Shall I place this order?", "Should I confirm the order?" and the like. */
+const OFFERS_TO_ORDER = /\b(place|confirm|go ahead with)\b[^.?!]{0,30}\border\b|\bshall i (place|order)\b/i;
 
 function previewShown({ steps }: { steps: StepResult<ToolSet>[] }): boolean {
   return resultsOf(steps.at(-1)!).at(-1)?.name === "preview_order" && resultsOf(steps.at(-1)!).at(-1)!.answer.ok;

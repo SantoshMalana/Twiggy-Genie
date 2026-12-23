@@ -97,7 +97,8 @@ export function describe({ toolName, input = {}, output }: ToolPart): string {
         DIETS[input.diet],
         input.avoid_allergens?.length && `no ${input.avoid_allergens.join(" or ")}`,
       ].filter(Boolean);
-      const filters = wanted.length ? `: ${wanted.join(", ")}` : "";
+      // The AI may send "spicy" as a word and as a spice level; say it once.
+      const filters = wanted.length ? `: ${[...new Set(wanted)].join(", ")}` : "";
       return output ? `Searched menus and found ${output.total_dishes || "no"} dishes${filters}` : `Searching menus${filters}`;
     }
     case "get_menu":

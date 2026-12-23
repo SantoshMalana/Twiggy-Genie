@@ -16,6 +16,10 @@ test("the trail names a diet only when it limits the search", () => {
   expect(say(search({ diet: "jain", avoid_allergens: ["peanut"] }, 0))).toBe("Searched menus and found no dishes: Jain only, no peanut");
 });
 
+test("live test: a filter sent twice is said once", () => {
+  expect(say(search({ query: "spicy", min_spice: 3, max_price: 300 }))).toBe("Searched menus and found 28 dishes: spicy, up to ₹300");
+});
+
 test("a food refusal reads as the rules stopping it, not as an error", () => {
   const refused: ToolPart = { type: "dynamic-tool", toolName: "add_to_cart", toolCallId: "t2", state: "output-available", input: {}, output: { ok: false, code: "ALLERGEN_BLOCKED", message: "x" } };
   expect(say(refused)).toBe("Stopped by your diet and allergy rules");

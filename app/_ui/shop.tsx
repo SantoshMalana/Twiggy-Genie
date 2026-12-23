@@ -37,7 +37,9 @@ export function Shop({ profile: first, saved }: { profile: Profile; saved: UIMes
   // already filtered by the user's diet and allergies on the server. No AI involved.
   const [popular, setPopular] = useState<ShownDish[]>([]);
   useEffect(() => {
-    api<Found>("/api/restaurants?sort=rating&limit=10").then(
+    // Within the user's budget, so a ₹300 user is not shown ₹400 dishes first.
+    const budget = profile.budget ? `&max_price=${profile.budget}` : "";
+    api<Found>(`/api/restaurants?sort=rating&limit=10${budget}`).then(
       (found) => setPopular(onePerDish(found).slice(0, 8)),
       () => setPopular([]),
     );

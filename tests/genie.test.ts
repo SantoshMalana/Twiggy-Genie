@@ -146,6 +146,15 @@ describe("ordering", () => {
     expect(reply.text).toMatch(/Shall I place this order\?$/);
   });
 
+  test("live test: if the AI asks 'shall I place this order?' with no bill, code shows the bill", async () => {
+    const ctx = await newUser(db);
+    await chat(ctx, "dosa", script(addDosa, preview));
+    const reply = await chat(ctx, "also add lemon rice", script("Lemon rice has peanut, so no. Shall I place this order?"));
+    expect(reply.used).toEqual(["preview_order"]);
+    expect(reply.text).toMatch(/Shall I place this order\?$/);
+    expect((await chat(ctx, "yes")).text).toContain("Your order is placed!");
+  });
+
   test("add and preview asked for together still run in order", async () => {
     const both: Step = [{ tool: "add_to_cart", input: { dish_id: "D0001", quantity: 2 } }, { tool: "preview_order" }];
     expect((await chat(await newUser(db), "two dosas", script(both))).text).toContain("₹686");
