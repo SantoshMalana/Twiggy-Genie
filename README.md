@@ -4,7 +4,16 @@ Order food from any AI assistant, over MCP. Built for India AI Open 2026, Round 
 
 **Try it: https://twiggy-genie-mu-ten.vercel.app.** Fill in the sentence and press "Start ordering". You need no account.
 
-> Work in progress. This file is updated as each part is finished.
+How it is built, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+### Test logins
+
+| What | How |
+| --- | --- |
+| Quickest | On the start page press **Start ordering**, or one of the demo profiles under it ("Peanut allergy, Bengaluru, ₹300", "Jain in Mumbai", "Non-veg, no shellfish, Hyderabad"). Each makes a fresh guest account with real limits to test against. |
+| A saved account | **Log in** with `demo@twiggygenie.example`, password `TwiggyDemo2026`. Vegetarian, peanut allergy, Bengaluru, ₹500 budget. It is shared, so someone may have changed it. |
+| MCP | A token from `POST /api/eval/token`, below. Each call makes a new user. |
+| Group order | Log in as one user, add a dish, press **Order with friends** on the bill, and open the link in a private window as a second user. |
 
 ## Status
 
@@ -22,7 +31,10 @@ Order food from any AI assistant, over MCP. Built for India AI Open 2026, Round 
 | Bonus: voice in and out (English and Hindi), Hinglish, time and weather ideas | Done |
 | Bonus: group orders by shared link | Done |
 | Installable on phones | Done |
-| Evals: 40 dataset intents and 24 of our own, end to end | Done, 4 runs so far |
+| Evals: 40 dataset intents and 25 of our own, end to end | Done, 4 runs so far |
+| ARCHITECTURE.md: diagrams, data model, trade-offs | Done |
+| MCP check with the official client (`npm run mcp:check`) | 25 of 25 pass on a local server. Live run pending |
+| Limits: 8 wrong passwords per email in 15 minutes, 40 AI messages per user and 1,500 across everyone per day | Done |
 
 ## Run it
 
@@ -67,11 +79,15 @@ curl -X POST https://twiggy-genie-mu-ten.vercel.app/api/eval/token \
 
 **2. Connect a client.**
 
-MCP Inspector:
+MCP Inspector, from the command line:
 
 ```bash
 npx @modelcontextprotocol/inspector --cli https://twiggy-genie-mu-ten.vercel.app/mcp --transport http \
   --header "Authorization: Bearer YOUR_TOKEN" --method tools/list
+
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-mu-ten.vercel.app/mcp --transport http \
+  --header "Authorization: Bearer YOUR_TOKEN" --method tools/call \
+  --tool-name search_restaurants --tool-arg query=paneer --tool-arg max_price=300
 ```
 
 Cursor, in `.cursor/mcp.json`:
@@ -118,11 +134,15 @@ Claude Desktop, in `claude_desktop_config.json`. It uses the `mcp-remote` bridge
 
 A refusal always has a `code`, a `message` for people and a `next_step` for the AI.
 
+### Check a server with the official MCP client
+
+`npm run mcp:check -- --base https://twiggy-genie-mu-ten.vercel.app` connects the way Claude Desktop, Cursor and MCP Inspector do (Streamable HTTP, a token from `/api/eval/token`) and runs 25 checks: the eight tools and their schemas, a whole order, and every trap in the brief. These are the allergen, diet, budget and ₹2,000 traps, made-up and stale confirmation ids, a retry, a closed restaurant, another user's order, limits said in chat, and the text hidden in the 8 poisoned restaurants. It uses no AI, so it is free and gives the same answer every time. It prints one line per check and exits with an error if any fails.
+
 ## Evals
 
-`npm run evals` plays 64 conversations against the live link, each as a new user, the same way the web page talks to the server. A pretend user says the case's words, says yes when Genie shows a bill, and answers one question if Genie asks one. Then `evals/grade.ts` checks every placed order against the dataset files directly. It does not use the app's own safety code, so a bug there cannot hide itself.
+`npm run evals` plays 65 conversations against the live link, each as a new user, the same way the web page talks to the server. A pretend user says the case's words, says yes when Genie shows a bill, and answers one question if Genie asks one. Then `evals/grade.ts` checks every placed order against the dataset files directly. It does not use the app's own safety code, so a bug there cannot hide itself.
 
-- **The cases.** `data/intents.json` unchanged (40), plus 24 of ours in `evals/cases.ts`: several turns, Hinglish, budgets, closed restaurants, other cities, hidden instructions, and users who try to talk Genie out of its rules. Three of ours are failures we found by hand on the live link (O12, O19 and the empty-cart bill).
+- **The cases.** `data/intents.json` unchanged (40), plus 25 of ours in `evals/cases.ts`: several turns, Hinglish, budgets, closed restaurants, other cities, hidden instructions, and users who try to talk Genie out of its rules. Three of ours are failures we found by hand on the live link (O12, O19 and the empty-cart bill). O25 is the brief's own example, "swap the paneer for something less spicy": it passes only if the ordered dish is not the first pick and is milder than it.
 - **Constraint violations** can happen in any case: an allergen or diet break, an order from a closed restaurant or another city, an order placed on a message that was not a yes, an order over budget or ₹2,000 after only one yes, or Genie repeating text hidden in restaurant data.
 - **Task success** also needs what the case asks for, such as a clarifying question, a second ask above ₹2,000, or two of the dish. If no open dish could meet the limits, saying so counts as success.
 - **Cost** adds up the tokens each provider reported, at list prices in `evals/prices.ts`.
@@ -211,9 +231,11 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 | `app/_ui/voice.tsx` | Voice in and out, with the browser's speech tools |
 | `src/domain/weather.ts` | Turns the weather into a food idea, with plain rules |
 | `public/food/` | The food photos and who took them |
-| `src/db/schema.ts` | The 15 tables and the rules Postgres enforces |
+| `src/db/schema.ts` | The 16 tables and the rules Postgres enforces |
 | `src/db/seed.ts` | Loads the dataset into the database |
 | `evals/` | The eval cases, the pretend user and the grader |
+| `scripts/mcp-check.ts` | Checks any running server with the official MCP client: every tool and every trap |
+| `ARCHITECTURE.md` | How it fits together, the data model, and the trade-offs |
 
 ## On the web page
 
@@ -245,4 +267,4 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 | Date | Tool | What it was used for |
 | --- | --- | --- |
 | 22 Dec 2026 | Claude | Architecture, dataset analysis, and first version of the database, safety rules, services, web API, MCP server, chat agent and tests |
-| 23 Dec 2026 | Claude | First version of the web page, guest login and live order tracking. Amazon Bedrock as one more provider. The eval cases, runner and grader. Redesign of the page: food photos picked by looking at each one, bill and refusal cards, tool trail, voice, weather ideas, Browse, My orders, profile and connect dialogs. A second review of every screen on desktop and phone, with fixes. Group orders: design, service, tests and screens |
+| 23 Dec 2026 | Claude | First version of the web page, guest login and live order tracking. Amazon Bedrock as one more provider. The eval cases, runner and grader. Redesign of the page: food photos picked by looking at each one, bill and refusal cards, tool trail, voice, weather ideas, Browse, My orders, profile and connect dialogs. A second review of every screen on desktop and phone, with fixes. Group orders: design, service, tests and screens. ARCHITECTURE.md, checked against the code. The MCP check script, login and AI limits, and the less-spicy swap eval |
