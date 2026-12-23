@@ -190,7 +190,7 @@ async function checkForBoth(ctx: Ctx, group: GroupRow, dish: Dish) {
   if (!host.allowed) {
     throw new Refusal(
       host.code,
-      `This goes in ${group.hostName}'s order, and ${lowerFirst(host.message)}`,
+      `For ${group.hostName}'s order: ${host.message}`,
       "Pick a different dish.",
     );
   }
@@ -200,8 +200,6 @@ async function hostLimits(db: Db, group: GroupRow): Promise<FoodLimits[]> {
   const [cart] = await db.select().from(carts).where(eq(carts.id, group.cartId));
   return [await getProfile(db, group.hostId), chatLimits(cart!)];
 }
-
-const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 // ---------- The host's side ----------
 

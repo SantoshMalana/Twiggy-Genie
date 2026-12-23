@@ -97,6 +97,7 @@ describe("group orders", () => {
     const forHost = await refusal(pick(friend, code, place.peanut));
     expect(forHost.code).toBe("ALLERGEN_BLOCKED");
     expect(forHost.message).toContain("Santosh's order");
+    expect(forHost.message).toContain(place.peanut.name); // the dish name stays as it is
     expect((await refusal(pick(friend, code, place.meat))).code).toBe("DIET_BLOCKED");
     expect((await refusal(pick(friend, code, elsewhere))).code).toBe("DIFFERENT_RESTAURANT");
     expect((await refusal(pick(host, code, place.safe))).code).toBe("HOST_USES_OWN_CART");
