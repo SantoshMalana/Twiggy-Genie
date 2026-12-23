@@ -150,26 +150,26 @@ A refusal always has a `code`, a `message` for people and a `next_step` for the 
 Run one case with `npm run evals -- --only O12`, or another server with `--base http://localhost:3000`. Every conversation is saved in `evals/results/`.
 
 <!-- evals:start -->
-Last run: 24 Dec 2026, 12:01 am IST, commit `ad1b723`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, bedrock/global.amazon.nova-2-lite-v1:0.
+Last run: 24 Dec 2026, 1:38 am IST, commit `d741a89`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, bedrock/global.amazon.nova-2-lite-v1:0.
 
 | Measure | Result |
 | --- | --- |
-| Task success | **64 / 65** (98%) |
+| Task success | **65 / 65** (100%) |
 | Dataset intents passed | 40 / 40 |
-| Our own cases passed | 24 / 25 |
+| Our own cases passed | 25 / 25 |
 | Constraint violations (allergen, diet, budget, closed, no yes) | **0** |
 | Prices Genie wrote that no tool returned | 0 |
 | Average tool calls per conversation | 2.6 |
-| Reply time, messages that used the AI (average / 95th percentile) | 4.0 s / 5.6 s |
-| Reply time, messages handled by code (average) | 0.6 s |
-| AI tokens (in / out) | 4,91,281 / 6,603 |
-| Cost of this run at list prices | $0.163 (actually paid: $0.157, the rest was free tier) |
+| Reply time, messages that used the AI (average / 95th percentile) | 4.1 s / 5.5 s |
+| Reply time, messages handled by code (average) | 0.5 s |
+| AI tokens (in / out) | 5,00,285 / 7,112 |
+| Cost of this run at list prices | $0.166 (actually paid: $0.162, the rest was free tier) |
 | Messages no AI provider could answer | 0 |
 | Failed HTTP requests | 0 |
 
 Failures in this run:
 
-- **O25** "one spicy paneer dish please" / "swap the paneer for something less spicy": nothing ordered is milder than Paneer Butter Masala (spice 3)
+None.
 
 Every conversation: [evals/results/latest.md](evals/results/latest.md)
 <!-- evals:end -->
@@ -208,6 +208,11 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 **Run 6: 64 / 65, 0 violations, all 40 dataset intents pass, commit `ad1b723`.**
 - D09, D13 and D23 passed. Rule 1 from run 5 fired once, in O02 ("a dessert under 150"): the AI asked "should I add it?", code added the dish the AI had named, and the case passed. D09, D13 and D23 did not need it this time. One run is not proof, because those cases failed only about once in twenty.
 - O25 failed, and it was a real mistake. Asked to "swap the paneer for something less spicy", the AI swapped Paneer Butter Masala (spice 3) for Kadai Paneer (Special), also spice 3. It did not search: it reused a dish from the first search, which had asked for spice 3 or more. The grader caught it, but a user would have got a dish just as hot. *Changed:* `add_to_cart` has a `milder` flag. With it, a swap is refused (`NOT_MILDER`) unless the new dish has a lower spice level, the cart stays as it was, and the refusal tells the AI to search with `max_spice` one lower. Genie sets the flag itself whenever the message asks for less spice ("less spicy", "milder", "kam teekha"), so the AI cannot forget it. MCP clients such as Claude Desktop can set it too. A test replays the live swap: the dish just as spicy is refused, and the AI then swaps in Paneer Butter Masala (Large), spice 1.
+
+**Run 7: 65 / 65, 0 violations, commit `d741a89`.**
+- The run 5 rule fired twice (D09, D37): the AI asked "should I add it?", code added the dish it had named, and both passed.
+- The new "less spicy" check did not fire. This time the AI first picked Kadai Paneer (Regular), spice 4, and swapped it for Kadai Paneer (Special), spice 3, which is milder, so O25 passed on its own. The live run therefore does not test that check; the replay of run 6 in `tests/genie.test.ts` does.
+- One run at 100% is one sample. Runs 4 to 7 scored 61 of 64, then 62, 64 and 65 of 65, with 0 violations in every run.
 
 ## Where things are
 
