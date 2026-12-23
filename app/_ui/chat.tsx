@@ -75,8 +75,10 @@ export function Chat({ genie, cart, busy: changing, onQuantity, weather, ideas, 
   }, [messages, busy, readAloud.on]);
 
   // Follow new messages, unless the user has scrolled up to read something.
+  // The jump is instant: a smooth scroll reports positions on the way down,
+  // and a tall card (a bill) would make those look like the user scrolled up.
   useEffect(() => {
-    if (atBottom) list.current?.scrollTo({ top: list.current.scrollHeight });
+    if (atBottom) list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "instant" });
   }, [messages, status, atBottom]);
 
   function send(message: string) {

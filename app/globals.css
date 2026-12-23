@@ -226,6 +226,8 @@ pre { font: 0.82rem/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap
 .rating .icon { color: #d99a00; fill: #f7b801; }
 .misses { font-size: 0.85rem; color: #8a5a00; background: #fff4d1; padding: 0.1rem 0.45rem; border-radius: 0.3rem; justify-self: start; }
 .dish-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 0.35rem; }
+/* A soft leaf tint shows while a photo is still loading, so a slot never looks empty. */
+img.photo { background: #dbe8d9; }
 .photo-missing {
   display: grid; place-items: center; background: linear-gradient(135deg, #d6e8d4, #b9d6bb); color: var(--leaf);
   font: 700 1.6rem var(--display);

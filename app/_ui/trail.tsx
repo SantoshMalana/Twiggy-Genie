@@ -76,6 +76,9 @@ export function modelName(id: string): string {
   return `${names[provider!] ?? provider} ${model}`;
 }
 
+/** How a diet filter reads in the trail. "nonveg" means no diet limit, so it is not shown. */
+const DIETS: Record<string, string | undefined> = { veg: "veg only", jain: "Jain only", eggetarian: "veg or egg" };
+
 export function describe({ toolName, input = {}, output }: ToolPart): string {
   if (output?.code === "SECOND_YES_NEEDED") return "Checked the total and asked you again";
   if (output && !output.ok) {
@@ -91,7 +94,7 @@ export function describe({ toolName, input = {}, output }: ToolPart): string {
         input.max_spice !== undefined && "mild",
         input.max_price && `up to ${rupees(input.max_price)}`,
         input.max_eta_minutes && `within ${input.max_eta_minutes} min`,
-        input.diet,
+        DIETS[input.diet],
         input.avoid_allergens?.length && `no ${input.avoid_allergens.join(" or ")}`,
       ].filter(Boolean);
       const filters = wanted.length ? `: ${wanted.join(", ")}` : "";
