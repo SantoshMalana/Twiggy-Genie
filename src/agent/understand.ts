@@ -49,6 +49,12 @@ export function quantityEdit(text: string): number | undefined {
   return number && number > 0 ? number : undefined;
 }
 
+/** "order my usual", "same as last time", "repeat my last order". */
+export function asksForUsual(text: string): boolean {
+  const line = wordsOf(text).join(" ");
+  return /\busual\b|\bsame as (last time|before|last order)\b|\brepeat (my |the )?(last )?order\b/.test(line);
+}
+
 export function asksToTrack(text: string): boolean {
   const line = wordsOf(text).join(" ");
   return /^(where s|where is|wheres|track|status of) (my |the )?(order|food)( now)?$|^order status$|^(mera )?order (kahan|kaha) hai$/.test(line);

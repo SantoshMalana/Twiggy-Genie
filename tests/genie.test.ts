@@ -11,6 +11,7 @@ import { dishes, messages, orders, restaurants } from "../src/db/schema";
 import { mcpEndpoint } from "../src/http/mcp";
 import { createToken } from "../src/services/accounts";
 import { viewCart } from "../src/services/cart";
+import { placeOrder, previewOrder } from "../src/services/orders";
 import { saveMessage } from "../src/services/chat";
 import { add } from "./actions";
 import { later, memoryDb, newUser } from "./helpers";
@@ -317,4 +318,51 @@ test("after 40 messages in a day the AI rests, but the order can still be finish
 
   const tomorrow = later(ctx, 24 * 60 * 60 + 60);
   expect((await chat(tomorrow, "something sweet", script("Try kheer."))).text).toBe("Try kheer.");
+});
+
+// ---------- Eval run 3 ----------
+
+describe("eval run 3", () => {
+  test("'order my usual again' adds the dish ordered most often and shows the bill, without the AI", async () => {
+    const ctx = await newUser(db);
+    await add(ctx, { dish_id: "D0001" });
+    await placeOrder(ctx, { confirmation_id: (await previewOrder(ctx)).confirmation_id });
+
+    const model = script();
+    const reply = await chat(ctx, "order my usual again", model);
+    expect(reply.used).toEqual(["add_to_cart", "preview_order"]);
+    expect(reply.text).toContain("Shall I place this order?");
+    expect(model.doStreamCalls).toHaveLength(0);
+    expect((await viewCart(ctx)).items).toMatchObject([{ dish_id: "D0001", quantity: 1 }]);
+  });
+
+  test("someone with no orders is told they have no usual yet", async () => {
+    const ctx = await newUser(db);
+    expect((await chat(ctx, "my usual please")).text).toContain("no usual yet");
+  });
+
+  test("'make it two' after Genie showed a dish goes to the AI, which can see the dish", async () => {
+    const ctx = await newUser(db);
+    await saveMessage(ctx, { role: "user", parts: [{ type: "text", text: "a dosa" }] });
+    await saveMessage(ctx, {
+      role: "assistant",
+      parts: [
+        { type: "dynamic-tool", toolName: "search_restaurants", toolCallId: "s1", state: "output-available", input: {}, output: { ok: true, restaurants: [], total_dishes: 1 } },
+        { type: "text", text: "Mysore Masala Dosa from Chaat Hub 1 is ₹343. Shall I add it?" },
+      ],
+    });
+    const model = script([{ tool: "add_to_cart", input: { dish_id: "D0001", quantity: 2 } }], preview);
+    const reply = await chat(ctx, "make it two", model);
+    expect(reply.used).toEqual(["add_to_cart", "preview_order"]);
+    expect((await viewCart(ctx)).items).toMatchObject([{ dish_id: "D0001", quantity: 2 }]);
+    // Code also told the AI the number.
+    expect(JSON.stringify(model.doStreamCalls[0]!.prompt)).toContain("asks for 2 of the dish");
+  });
+
+  test("'make it two' with an empty cart and nothing shown is still answered by code", async () => {
+    const ctx = await newUser(db);
+    const model = script();
+    expect((await chat(ctx, "make it two", model)).text).toContain("Two of what?");
+    expect(model.doStreamCalls).toHaveLength(0);
+  });
 });

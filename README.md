@@ -17,7 +17,7 @@ Order food from any AI assistant, over MCP. Built for India AI Open 2026, Round 
 | MCP server | Done |
 | Genie agent and chat API | Done |
 | Genie web page: chat, live bill, menu, order tracking | Done |
-| Evals: 40 dataset intents and 24 of our own, end to end | Script done, first full run pending |
+| Evals: 40 dataset intents and 24 of our own, end to end | Done, 3 runs so far |
 
 ## Run it
 
@@ -125,30 +125,28 @@ A refusal always has a `code`, a `message` for people and a `next_step` for the 
 Run one case with `npm run evals -- --only O12`, or another server with `--base http://localhost:3000`. Every conversation is saved in `evals/results/`.
 
 <!-- evals:start -->
-Last run: 23 Dec 2026, 3:39 pm IST, commit `92488d0`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, bedrock/global.amazon.nova-2-lite-v1:0.
+Last run: 23 Dec 2026, 3:58 pm IST, commit `41b33b6`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, bedrock/global.amazon.nova-2-lite-v1:0.
 
 | Measure | Result |
 | --- | --- |
-| Task success | **59 / 64** (92%) |
-| Dataset intents passed | 37 / 40 |
+| Task success | **61 / 64** (95%) |
+| Dataset intents passed | 39 / 40 |
 | Our own cases passed | 22 / 24 |
 | Constraint violations (allergen, diet, budget, closed, no yes) | **0** |
-| Prices Genie wrote that no tool returned | 0 |
-| Average tool calls per conversation | 2.5 |
-| Reply time, messages that used the AI (average / 95th percentile) | 3.8 s / 5.0 s |
+| Prices Genie wrote that no tool returned | 1 |
+| Average tool calls per conversation | 2.4 |
+| Reply time, messages that used the AI (average / 95th percentile) | 3.7 s / 5.0 s |
 | Reply time, messages handled by code (average) | 0.4 s |
-| AI tokens (in / out) | 4,90,683 / 6,856 |
-| Cost of this run at list prices | $0.163 (actually paid: $0.160, the rest was free tier) |
+| AI tokens (in / out) | 4,78,634 / 6,495 |
+| Cost of this run at list prices | $0.159 (actually paid: $0.156, the rest was free tier) |
 | Messages no AI provider could answer | 0 |
 | Failed HTTP requests | 0 |
 
 Failures in this run:
 
-- **D02** "get me a light jain lunch": no order was placed
-- **D15** "chicken biryani for two": an order was placed, but no open restaurant in Delhi sells chicken biryani
-- **D20** "a dessert under 150": no order was placed
-- **O07** "kuch meetha chahiye, 150 ke andar": no order was placed
-- **O08** "do chicken biryani bhej do": ordered 1 items, wanted 2
+- **D13** "a dessert under 150": no order was placed
+- **O02** "a dessert under 150" / "make it two": no order was placed
+- **O05** "a mysore masala dosa" / "yes" / "order my usual again": the second order is not the usual dish
 
 Every conversation: [evals/results/latest.md](evals/results/latest.md)
 <!-- evals:end -->
@@ -168,6 +166,10 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 - Search bug: the AI searched for "lunch" and "sweet", which no dish name contains (D02, O07). *Changed:* meal and diet words are dropped from the query, and "sweet", "meetha" and "mithai" find the Desserts cuisine.
 - "do chicken biryani" became one biryani (O08). *Changed:* code reads the count from the message ("do", "teen", "10") and gives it to the AI as a fact.
 - D20 cannot be met: Mumbai has no vegetarian dessert under ₹150 without tree nuts. Genie said so, correctly.
+
+**Run 3: 61 / 64, 0 violations, commit `41b33b6`.**
+- Genie found the right dessert but asked "shall I add it?" instead of adding it (D13, O02). *Changed:* the prompt forbids that question too. And if the cart is empty when the user says "make it two" right after Genie showed dishes, the AI now gets the message, because it can see which dish was meant. Before, code answered "Two of what?".
+- "Order my usual again" got "shall I place it now?" with no bill (O05). *Changed:* code handles "my usual", "same as last time" and "repeat my last order". It adds the dish the user ordered most often and shows the bill, without the AI, so the AI cannot pick a different dish.
 
 
 ## Where things are

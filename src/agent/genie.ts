@@ -10,7 +10,9 @@ import { usualDishes } from "../services/orders";
 import { settings } from "../settings";
 import { instructions } from "./prompt";
 import type { Answer, TwiggyTools } from "./tools";
-import { asksForBill, asksToTrack, isClearYes, mentionsCancel, quantityAsked, quantityEdit, unclearItems } from "./understand";
+import {
+  asksForBill, asksForUsual, asksToTrack, isClearYes, mentionsCancel, quantityAsked, quantityEdit, unclearItems,
+} from "./understand";
 import { orderWaitingForYes, type Waiting } from "./waiting";
 
 /** Answers one message and returns the reply as a stream for the chat page. */
@@ -49,10 +51,12 @@ class Reply {
     if (waiting && isClearYes(text)) return this.placeOrder(waiting);
     if (asksToTrack(text)) return this.track();
     if (asksForBill(text)) return this.preview();
+    if (asksForUsual(text)) return this.orderUsual(text);
 
     const cart = await this.tools.call("view_cart");
     const quantity = quantityEdit(text);
-    if (quantity) return this.setQuantity(quantity, cart);
+    // With an empty cart, "make it two" can only mean a dish Genie just showed, and the AI can see which.
+    if (quantity && (cart.items.length > 0 || !showedDishes(this.history))) return this.setQuantity(quantity, cart);
     const unclear = unclearItems(text, cart.items.map((item: { name: string }) => item.name));
     if (unclear.length > 0) return this.say(`Which one do you mean: ${unclear.join(" or ")}?`);
 
@@ -97,6 +101,15 @@ class Reply {
     this.say(`Your order from ${order.restaurant.name} is ${status}.`);
   }
 
+  /** "Your usual" is the dish ordered most often. Code adds it, so the AI cannot pick a different one. */
+  private async orderUsual(text: string) {
+    const [usual] = await usualDishes(this.ctx, 1);
+    if (!usual) return this.say("You have no usual yet. Order something once and I will remember it.");
+    const answer = await this.use("add_to_cart", { dish_id: usual.dish_id, quantity: quantityAsked(text) ?? 1 });
+    if (!answer.ok) return this.say(answer.message ?? "I could not add your usual.");
+    return this.preview();
+  }
+
   private async setQuantity(quantity: number, cart: Answer) {
     if (cart.items.length === 0) return this.say(`${capital(quantity)} of what? Your cart is empty.`);
     if (cart.items.length > 1) {
@@ -125,7 +138,7 @@ class Reply {
     const result = streamText({
       model: this.model,
       maxRetries: 0, // our own chain already moves on to the next provider
-      instructions: instructions({ now: this.ctx.now, profile, cart, usual, history: this.history, asked: quantityAsked(text) }),
+      instructions: instructions({ now: this.ctx.now, profile, cart, usual, history: this.history, asked: quantityAsked(text) ?? quantityEdit(text) }),
       messages: [...this.history.map(asText).filter((m) => m.content), { role: "user", content: text }],
       tools: this.tools.forModel(
         (name) => name !== "place_order" && (name !== "cancel_order" || mentionsCancel(text)),
@@ -222,4 +235,15 @@ function capital(quantity: number): string {
 function asText(message: ChatMessage): { role: "user" | "assistant"; content: string } {
   const text = message.parts.filter((part) => part.type === "text").map((part) => part.text as string);
   return { role: message.role, content: text.join("\n") };
+}
+
+/** Did Genie's last reply show dishes from a search or a menu? */
+function showedDishes(history: ChatMessage[]): boolean {
+  const last = history.filter((message) => message.role === "assistant").at(-1);
+  return !!last?.parts.some(
+    (part) =>
+      part.type === "dynamic-tool" &&
+      (part.toolName === "search_restaurants" || part.toolName === "get_menu") &&
+      (part.output as Answer | undefined)?.ok === true,
+  );
 }

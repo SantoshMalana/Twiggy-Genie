@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  asksForUsual,
   quantityAsked,
   asksForBill, asksToTrack, isClearYes, mentionsCancel, quantityEdit, unclearItems,
 } from "../src/agent/understand";
@@ -58,4 +59,11 @@ test("eval run 2: a count right before a dish is a quantity, in English and Hing
   expect(quantityAsked("do you have dosa")).toBeUndefined();
   expect(quantityAsked("chicken biryani for two")).toBeUndefined();
   expect(quantityAsked("kuch meetha chahiye, 150 ke andar")).toBeUndefined();
+});
+
+test("eval run 3: asking for the usual", () => {
+  for (const text of ["order my usual again", "my usual please", "same as last time", "repeat my last order"]) {
+    expect(asksForUsual(text)).toBe(true);
+  }
+  for (const text of ["unusual dessert", "usually I eat dosa"]) expect(asksForUsual(text)).toBe(false);
 });
