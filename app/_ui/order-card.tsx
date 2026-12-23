@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { rupees } from "@/src/domain/money";
 import { api, type Order } from "./api";
+import { Icon } from "./icons";
+import { dishPhoto, Photo } from "./photos";
 
 const STEPS = [
   ["PLACED", "Placed"],
@@ -12,50 +14,103 @@ const STEPS = [
   ["DELIVERED", "Delivered"],
 ] as const;
 
+const HEADLINES: Record<Order["status"], string> = {
+  PLACED: "Order placed",
+  ACCEPTED: "The restaurant accepted your order",
+  PREPARING: "Your food is being cooked",
+  OUT_FOR_DELIVERY: "On its way to you",
+  DELIVERED: "Delivered. Enjoy your meal!",
+  CANCELLED: "Order cancelled",
+};
+
+const clock = (date: Date) => date.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+
 /** An order that updates itself. The server pushes each new status, so nothing needs refreshing. */
-export function OrderCard({ first }: { first: Order }) {
+export function OrderCard({ first, onChange }: { first: Order; onChange?: (order: Order) => void }) {
   const [order, setOrder] = useState(first);
   const [problem, setProblem] = useState("");
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
+    if (first.status === "DELIVERED" || first.status === "CANCELLED") return;
     const events = new EventSource(`/api/orders/${first.order_id}/events`);
     events.onmessage = (event) => {
       const latest = JSON.parse(event.data) as Order;
       setOrder(latest);
+      onChange?.(latest);
       if (latest.status === "DELIVERED" || latest.status === "CANCELLED") events.close();
     };
-    return () => events.close();
-  }, [first.order_id]);
+    const tick = setInterval(() => setNow(Date.now()), 15_000);
+    return () => {
+      events.close();
+      clearInterval(tick);
+    };
+  }, [first.order_id, first.status, onChange]);
 
   const reached = STEPS.findIndex(([status]) => status === order.status);
   const cancelled = order.status === "CANCELLED";
+  const delivered = order.status === "DELIVERED";
+  const at = (status: string) => order.timeline.find((step) => step.status === status)?.at;
+  const placedAt = new Date(at("PLACED") ?? Date.now());
+  const due = new Date(placedAt.getTime() + order.quoted_eta_minutes * 60_000);
+  const minutesLeft = Math.max(1, Math.round((due.getTime() - now) / 60_000));
 
   async function cancel() {
     try {
-      setOrder(await api<Order>(`/api/orders/${order.order_id}/cancel`, { method: "POST" }));
+      const latest = await api<Order>(`/api/orders/${order.order_id}/cancel`, { method: "POST" });
+      setOrder(latest);
+      onChange?.(latest);
     } catch (error) {
       setProblem((error as Error).message);
     }
   }
 
   return (
-    <article className="order" aria-live="polite">
-      <h3>{order.restaurant.name}</h3>
-      <p>
-        {order.items.map((item) => `${item.quantity} x ${item.name}`).join(", ")}. {rupees(order.total)}.
-      </p>
-      {cancelled ? (
-        <p className="refused">Cancelled</p>
-      ) : (
-        <ol>
-          {STEPS.map(([status, label], i) => (
-            <li key={status} className={i <= reached ? "reached" : ""} aria-current={i === reached ? "step" : undefined}>
-              {label}
-            </li>
-          ))}
+    <article className={`order ${cancelled ? "cancelled" : ""}`} aria-live="polite">
+      <header>
+        <div>
+          <p className="kicker">{order.restaurant.name}</p>
+          <h3>{HEADLINES[order.status]}</h3>
+        </div>
+        {!cancelled && !delivered && (
+          <p className="eta">
+            <b>{minutesLeft} min</b>
+            <span className="quiet">by {clock(due)}</span>
+          </p>
+        )}
+      </header>
+      {!cancelled && (
+        <ol className="steps">
+          {STEPS.map(([status, label], i) => {
+            const time = at(status);
+            return (
+              <li key={status} className={i <= reached ? "reached" : ""} aria-current={i === reached ? "step" : undefined}>
+                <span>{label}</span>
+                {time && i <= reached && <small>{clock(new Date(time))}</small>}
+              </li>
+            );
+          })}
         </ol>
       )}
-      {!cancelled && reached < 2 && <button className="link" onClick={cancel}>Cancel order</button>}
+      <ul className="lines">
+        {order.items.map((item) => (
+          <li key={item.dish_id}>
+            <Photo src={dishPhoto(item.name)} label={item.name} className="thumb" />
+            <span>{item.quantity} × {item.name}</span>
+            <span className="amount">{rupees(item.line_total)}</span>
+          </li>
+        ))}
+      </ul>
+      <footer>
+        <span className="quiet"><Icon name="pin" size={14} /> {order.deliver_to}</span>
+        <b className="amount">{rupees(order.total)}</b>
+      </footer>
+      {!cancelled && !delivered && (
+        <p className="quiet demo-note">Demo order: every step happens within 4 minutes.</p>
+      )}
+      {!cancelled && reached < 2 && (
+        <button className="link danger" onClick={cancel}>Cancel order</button>
+      )}
       {problem && <p className="problem" role="alert">{problem}</p>}
     </article>
   );

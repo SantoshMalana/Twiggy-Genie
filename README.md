@@ -16,7 +16,11 @@ Order food from any AI assistant, over MCP. Built for India AI Open 2026, Round 
 | Commerce API and order simulator | Done |
 | MCP server | Done |
 | Genie agent and chat API | Done |
-| Genie web page: chat, live bill, menu, order tracking | Done |
+| Genie web page: streaming chat with a readable tool trail, live bill, menu, live order tracking | Done |
+| Real food photos for every dish and cuisine | Done |
+| "Your usual" and "Order again" | Done |
+| Bonus: voice in and out (English and Hindi), Hinglish, time and weather ideas | Done |
+| Installable on phones | Done |
 | Evals: 40 dataset intents and 24 of our own, end to end | Done, 4 runs so far |
 
 ## Run it
@@ -201,9 +205,28 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 | `src/http/order-events.ts` | Sends each new order status to the page |
 | `app/api/`, `app/mcp/` | The web routes |
 | `app/_ui/` | The page: `start` is the first screen, `shop` holds chat, menu and bill |
+| `app/_ui/chat.tsx` | The chat: what Genie did, what it said, and cards you can act on |
+| `app/_ui/voice.tsx` | Voice in and out, with the browser's speech tools |
+| `src/domain/weather.ts` | Turns the weather into a food idea, with plain rules |
+| `public/food/` | The food photos and who took them |
 | `src/db/schema.ts` | The 12 tables and the rules Postgres enforces |
 | `src/db/seed.ts` | Loads the dataset into the database |
 | `evals/` | The eval cases, the pretend user and the grader |
+
+## On the web page
+
+- **Every reply shows what Genie did**: one line per tool call, which you can open to see exactly what was sent, and who answered. "Handled by code, no AI" means no model was involved, as for "yes" or "where is my order".
+- **The bill card** lists every check code ran before the bill was shown: diet, each allergy, budget, open now.
+- **Refusals are red cards.** A dish with your allergen is stopped by code, not by the AI, and the card says so.
+- **Voice** uses the browser's own speech tools, so no audio reaches our server. It works in Chrome and Edge. Voice never places an order by itself: when a bill is waiting, what you said waits in the box until you tap Send.
+- **Weather ideas** come from plain rules, not AI: rain suggests something hot, heat something cool. The dishes named exist on the menus, and Genie still checks them against your limits.
+- **One-click demo profiles** on the start page ("Peanut allergy, Bengaluru, ₹300") make the safety traps easy to try.
+
+### Credits
+
+- Food photos: [Unsplash](https://unsplash.com), free under the [Unsplash License](https://unsplash.com/license). Each photographer is listed in `public/food/credits.json`. `node scripts/get-photos.mjs` downloads them again.
+- Weather: [Open-Meteo](https://open-meteo.com), free for non-commercial use, CC BY 4.0.
+- Typefaces: Baloo 2 and Mukta by Ek Type, under the SIL Open Font License.
 
 ## Assumptions
 
@@ -218,4 +241,4 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 | Date | Tool | What it was used for |
 | --- | --- | --- |
 | 22 Dec 2026 | Claude | Architecture, dataset analysis, and first version of the database, safety rules, services, web API, MCP server, chat agent and tests |
-| 23 Dec 2026 | Claude | First version of the web page, guest login and live order tracking. Amazon Bedrock as one more provider. The eval cases, runner and grader |
+| 23 Dec 2026 | Claude | First version of the web page, guest login and live order tracking. Amazon Bedrock as one more provider. The eval cases, runner and grader. Redesign of the page: food photos picked by looking at each one, bill and refusal cards, tool trail, voice, weather ideas, Browse, My orders, profile and connect dialogs |
