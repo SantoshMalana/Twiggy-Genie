@@ -16,7 +16,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx --env-file=.env src/db/migrate.ts",
     "db:seed": "tsx --env-file=.env src/db/seed-cli.ts",
-    "ai:check": "tsx --env-file=.env src/agent/check-cli.ts"
+    "ai:check": "tsx --env-file=.env src/agent/check-cli.ts",
+    "evals": "tsx evals/run.ts"
   },
   "dependencies": {
     "@ai-sdk/amazon-bedrock": "^5.0.171",

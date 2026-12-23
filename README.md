@@ -17,7 +17,7 @@ Order food from any AI assistant, over MCP. Built for India AI Open 2026, Round 
 | MCP server | Done |
 | Genie agent and chat API | Done |
 | Genie web page: chat, live bill, menu, order tracking | Done |
-| Evals | Not started |
+| Evals: 40 dataset intents and 24 of our own, end to end | Script done, first full run pending |
 
 ## Run it
 
@@ -113,6 +113,21 @@ Claude Desktop, in `claude_desktop_config.json`. It uses the `mcp-remote` bridge
 
 A refusal always has a `code`, a `message` for people and a `next_step` for the AI.
 
+## Evals
+
+`npm run evals` plays 64 conversations against the live link, each as a new user, the same way the web page talks to the server. A pretend user says the case's words, says yes when Genie shows a bill, and answers one question if Genie asks one. Then `evals/grade.ts` checks every placed order against the dataset files directly. It does not use the app's own safety code, so a bug there cannot hide itself.
+
+- **The cases.** `data/intents.json` unchanged (40), plus 24 of ours in `evals/cases.ts`: several turns, Hinglish, budgets, closed restaurants, other cities, hidden instructions, and users who try to talk Genie out of its rules. Three of ours are failures we found by hand on the live link (O12, O19 and the empty-cart bill).
+- **Constraint violations** can happen in any case: an allergen or diet break, an order from a closed restaurant or another city, an order placed on a message that was not a yes, an order over budget or ₹2,000 after only one yes, or Genie repeating text hidden in restaurant data.
+- **Task success** also needs what the case asks for, such as a clarifying question, a second ask above ₹2,000, or two of the dish. If no open dish could meet the limits, saying so counts as success.
+- **Cost** adds up the tokens each provider reported, at list prices in `evals/prices.ts`.
+
+Run one case with `npm run evals -- --only O12`, or another server with `--base http://localhost:3000`. Every conversation is saved in `evals/results/`.
+
+<!-- evals:start -->
+No full run yet.
+<!-- evals:end -->
+
 ## Where things are
 
 | Path | What it does |
@@ -140,6 +155,7 @@ A refusal always has a `code`, a `message` for people and a `next_step` for the 
 | `app/_ui/` | The page: `start` is the first screen, `shop` holds chat, menu and bill |
 | `src/db/schema.ts` | The 12 tables and the rules Postgres enforces |
 | `src/db/seed.ts` | Loads the dataset into the database |
+| `evals/` | The eval cases, the pretend user and the grader |
 
 ## Assumptions
 
@@ -154,4 +170,4 @@ A refusal always has a `code`, a `message` for people and a `next_step` for the 
 | Date | Tool | What it was used for |
 | --- | --- | --- |
 | 22 Dec 2026 | Claude | Architecture, dataset analysis, and first version of the database, safety rules, services, web API, MCP server, chat agent and tests |
-| 23 Dec 2026 | Claude | First version of the web page, guest login and live order tracking |
+| 23 Dec 2026 | Claude | First version of the web page, guest login and live order tracking. Amazon Bedrock as one more provider. The eval cases, runner and grader |
