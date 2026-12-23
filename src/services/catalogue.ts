@@ -71,7 +71,7 @@ async function findDishes(ctx: Ctx, profile: Profile, limits: FoodLimits[], inpu
   const where: (SQL | undefined)[] = [
     eq(restaurants.city, profile.city),
     eq(restaurants.isOpen, true),
-    input.query ? await matchesWords(ctx, profile.city, input.query) : undefined,
+    input.query ? await matchesWords(ctx, input.query) : undefined,
     input.cuisine ? ilike(restaurants.cuisine, `%${lettersOnly(input.cuisine)}%`) : undefined,
     input.max_price !== undefined ? lte(dishes.pricePaise, input.max_price * 100) : undefined,
     input.min_spice !== undefined ? gte(dishes.spiceLevel, input.min_spice) : undefined,
@@ -101,35 +101,52 @@ async function findDishes(ctx: Ctx, profile: Profile, limits: FoodLimits[], inpu
 }
 
 /**
- * "chicken biryani" should find dishes with that name. Only if the city has no
- * such dish do we look at restaurant names and cuisines too, which is what makes
- * "Chinese" work.
+ * Words that describe a meal rather than name a dish. AI models often put them
+ * in the query ("light jain lunch"), and no dish name contains them. Diet,
+ * allergies and spice have their own filters.
  */
-async function matchesWords(ctx: Ctx, city: string, query: string): Promise<SQL | undefined> {
-  const words = query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const MEAL_WORDS = new Set([
+  "a", "an", "the", "some", "something", "food", "meal", "dish", "lunch", "dinner", "breakfast", "snack",
+  "light", "quick", "nice", "good", "tasty", "khana", "kuch", "for", "me", "please",
+  "jain", "vegetarian", "spicy", "mild", "teekha", "halka", "gluten", "dairy", "free", "without",
+]);
+/** Words for sweets that should find the Desserts cuisine. */
+const SWEET_WORDS = new Set(["sweet", "sweets", "meetha", "mitha", "mithai", "desserts", "dessert"]);
+
+/**
+ * "chicken biryani" must find dishes with both words in their name. A word that
+ * never appears in any dish name, like "Chinese" or "Spice House", may match
+ * the restaurant's name or cuisine instead. So "chicken biryani" never turns
+ * into chicken dishes at a restaurant that happens to be called Biryani Express.
+ */
+async function matchesWords(ctx: Ctx, query: string): Promise<SQL | undefined> {
+  const words = [
+    ...new Set(
+      query
+        .toLowerCase()
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter((word) => word && !MEAL_WORDS.has(word))
+        .map((word) => (SWEET_WORDS.has(word) ? "dessert" : word)),
+    ),
+  ];
   if (words.length === 0) return undefined;
 
-  const everyWordIn = (text: SQL) =>
-    and(
-      ...words.map((word) =>
-        /\d/.test(word)
-          ? sql`${text} ~* ${`\\m${word}\\M`}` // numbers must match exactly
-          : or(
-              sql`${text} ilike ${`%${word}%`}`,
-              sql`word_similarity(${word}, ${text}) >= ${settings.search.wordSimilarity}`,
-            ),
-      ),
-    )!;
+  const like = (text: SQL, word: string) =>
+    /\d/.test(word)
+      ? sql`${text} ~* ${`\\m${word}\\M`}` // numbers must match exactly
+      : or(sql`${text} ilike ${`%${word}%`}`, sql`word_similarity(${word}, ${text}) >= ${settings.search.wordSimilarity}`)!;
 
-  const dishName = everyWordIn(sql`${dishes.name}`);
-  const [byName] = await ctx.db
-    .select({ id: dishes.id })
-    .from(dishes)
-    .innerJoin(restaurants, eq(dishes.restaurantId, restaurants.id))
-    .where(and(eq(restaurants.city, city), dishName))
-    .limit(1);
-  if (byName) return dishName;
-  return everyWordIn(sql`(${dishes.name} || ' ' || ${restaurants.name} || ' ' || ${restaurants.cuisine})`);
+  const inDishNames = new Set<string>();
+  for (const word of words) {
+    const [found] = await ctx.db.select({ id: dishes.id }).from(dishes).where(like(sql`${dishes.name}`, word)).limit(1);
+    if (found) inDishNames.add(word);
+  }
+  const place = sql`(${restaurants.name} || ' ' || ${restaurants.cuisine})`;
+  return and(
+    ...words.map((word) =>
+      inDishNames.has(word) ? like(sql`${dishes.name}`, word) : or(like(sql`${dishes.name}`, word), like(place, word)),
+    ),
+  );
 }
 
 function groupByRestaurant(matches: Match[], input: SearchInput) {

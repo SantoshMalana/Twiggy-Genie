@@ -47,6 +47,26 @@ describe("search", () => {
 });
 
 describe("empty searches explain themselves", () => {
+  test("eval run 2: a dish word must be in the dish name, never only in a restaurant's name", async () => {
+    const delhi = await newUser(db, { city: "Delhi", diet: "nonveg" });
+    const found = await search(delhi, { query: "chicken biryani" });
+    expect(found.total_dishes).toBe(0); // Delhi has Biryani Express, but no chicken biryani
+    for (const place of (await search(delhi, { query: "biryani express" })).restaurants) {
+      expect(place.name.toLowerCase()).toContain("biryani express");
+    }
+  });
+
+  test("eval run 2: meal words like 'light lunch' are ignored, and sweet words find desserts", async () => {
+    const jain = await newUser(db, { city: "Mumbai", diet: "jain" });
+    expect((await search(jain, { query: "light jain lunch" })).total_dishes).toBeGreaterThan(0);
+    const veg = await newUser(db, { diet: "veg" });
+    for (const query of ["sweet", "kuch meetha", "desserts"]) {
+      const found = await search(veg, { query, limit: 10 });
+      expect(found.total_dishes).toBeGreaterThan(0);
+      expect(found.restaurants.every((place) => place.cuisine === "Desserts")).toBe(true);
+    }
+  });
+
   test("Chinese food with a soy allergy is blocked by the allergy, not missing", async () => {
     const ctx = await newUser(db, { diet: "veg", allergens: ["soy"], city: "Pune" });
     const { why_empty } = await search(ctx, { query: "Chinese" });
