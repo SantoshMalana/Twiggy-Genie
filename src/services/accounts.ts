@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { hash, verify } from "@node-rs/argon2";
 import { and, eq, gt, isNull } from "drizzle-orm";
 import { z } from "zod";
+import { parseAllergies } from "../domain/allergens";
 import type { Db } from "../db/client";
 import { profiles, restaurants, tokens, users } from "../db/schema";
 import { centreOf } from "../domain/eta";
@@ -103,6 +104,8 @@ export function showProfile(profile: Profile) {
   return {
     diet: profile.diet,
     allergens: profile.allergens,
+    /** The same allergies, as the groups the menus use ("peanuts" is "peanut"), plus any the menus do not track. */
+    allergy_groups: parseAllergies(profile.allergens),
     city: profile.city,
     address: profile.address,
     lat: profile.lat,

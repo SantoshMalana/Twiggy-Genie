@@ -19,11 +19,13 @@ import { orderWaitingForYes, type Waiting } from "./waiting";
 export function genie(ctx: Ctx, tools: TwiggyTools, model: LanguageModel, text: string) {
   return createUIMessageStream({
     execute: async ({ writer }) => {
+      const started = Date.now();
       writer.write({ type: "start" });
       const history = await loadChat(ctx, settings.agent.historyMessages);
       await saveMessage(ctx, { role: "user", parts: [{ type: "text", text }] });
       await new Reply(ctx, tools, model, writer, history).to(text);
-      writer.write({ type: "finish" });
+      // How long the reply took, shown on the page next to who answered it.
+      writer.write({ type: "finish", messageMetadata: { ms: Date.now() - started } });
     },
     onError: (error) => {
       console.error(error);

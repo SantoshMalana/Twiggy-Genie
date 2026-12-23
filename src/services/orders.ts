@@ -215,6 +215,17 @@ export async function trackOrder(ctx: Ctx, input: z.output<typeof orderIdInput>)
   return showOrder(ctx, await findOrder(ctx.db, ctx.userId, input.order_id));
 }
 
+/** The user's latest orders, newest first, for the "My orders" page. */
+export async function listOrders(ctx: Ctx, limit = 20) {
+  const rows = await ctx.db
+    .select()
+    .from(orders)
+    .where(eq(orders.userId, ctx.userId))
+    .orderBy(desc(orders.createdAt))
+    .limit(limit);
+  return { orders: await Promise.all(rows.map((row) => showOrder(ctx, row))) };
+}
+
 export async function cancelOrder(ctx: Ctx, input: z.output<typeof orderIdInput>) {
   const order = await ctx.db.transaction(async (tx) => {
     const { id } = await findOrder(tx, ctx.userId, input.order_id);

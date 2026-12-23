@@ -4,7 +4,7 @@ import type { Db } from "../src/db/client";
 import { dishes, orders, profiles, restaurants } from "../src/db/schema";
 import { viewCart } from "../src/services/cart";
 import type { Ctx } from "../src/services/context";
-import { cancelOrder, placeOrder, previewOrder, trackOrder } from "../src/services/orders";
+import { cancelOrder, listOrders, placeOrder, previewOrder, trackOrder } from "../src/services/orders";
 import { add } from "./actions";
 import { later, memoryDb, newUser, refusal } from "./helpers";
 
@@ -272,4 +272,20 @@ describe("tracking and cancelling", () => {
     expect(order.timeline.map((step) => step.status)).toEqual(["PLACED", "ACCEPTED", "CANCELLED"]);
     expect((await cancelOrder(later(ctx, 9999), {})).status).toBe("CANCELLED");
   });
+});
+
+test("My orders lists only your own orders, newest first", async () => {
+  const ctx = await newUser(db);
+  const stranger = await newUser(db);
+  const order = async (who: Ctx, dish: string, quantity: number) => {
+    await add(who, { dish_id: dish, quantity, mode: "set" });
+    return placeOrder(who, { confirmation_id: (await previewOrder(who)).confirmation_id });
+  };
+  const first = await order(ctx, "D0001", 1);
+  const second = await order(later(ctx, 5), "D0001", 2);
+  await order(stranger, "D0001", 1);
+
+  const { orders: mine } = await listOrders(later(ctx, 10));
+  expect(mine.map((o) => o.order_id)).toEqual([second.order_id, first.order_id]);
+  expect(mine[0]!.items[0]!.quantity).toBe(2);
 });

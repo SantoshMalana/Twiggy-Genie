@@ -264,6 +264,7 @@ describe("AI providers", () => {
     const reply = await chat(ctx, "dosa", chain(script(new Error("429")), script(addDosa, preview)));
     expect(reply.metadata.llm.map((step: { model: string }) => step.model)).toEqual(["p1", "p1"]);
     expect(reply.metadata.llm[0].input).toBeGreaterThan(0);
+    expect(reply.metadata.ms).toBeGreaterThanOrEqual(0);
   });
 
   test("a provider that never answers is given up on, then left alone", async () => {
