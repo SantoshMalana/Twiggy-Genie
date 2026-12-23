@@ -1,8 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  asksForUsual,
-  quantityAsked,
-  asksForBill, asksToTrack, isClearYes, mentionsCancel, quantityEdit, unclearItems,
+  asksForBill, asksForUsual, asksToTrack, isClearYes, mentionsCancel, quantityAsked, quantityEdit, saysWhatToGet, unclearItems,
 } from "../src/agent/understand";
 
 describe("a clear yes", () => {
@@ -66,4 +64,31 @@ test("eval run 3: asking for the usual", () => {
     expect(asksForUsual(text)).toBe(true);
   }
   for (const text of ["unusual dessert", "usually I eat dosa"]) expect(asksForUsual(text)).toBe(false);
+});
+
+describe("eval run 5: ask or act", () => {
+  test.each([
+    "jain food, gluten free",
+    "a dessert under 150",
+    "kuch meetha chahiye, 150 ke andar",
+    "order something spicy under 300 that arrives in 30 minutes",
+    "chicken biryani for two",
+    "get me a light jain lunch",
+  ])("%j says what to get, so Genie acts", (text) => {
+    expect(saysWhatToGet(text)).toBe(true);
+  });
+
+  test.each([
+    "something nice", // no hint: one question is right
+    "I'm hungry",
+    "show me dessert places", // browsing, not ordering
+    "Dosa Junction 7 ka menu dikhao",
+    "is the paneer spicy?", // a question to answer
+    "make it spicy", // which dish "it" is may be unclear
+    "swap that for something milder",
+    "swap the paneer for something less spicy", // an edit: the old dish must go too
+    "tell me a food fact",
+  ])("%j is left to the AI, which may ask", (text) => {
+    expect(saysWhatToGet(text)).toBe(false);
+  });
 });

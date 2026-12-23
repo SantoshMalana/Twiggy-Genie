@@ -111,3 +111,30 @@ export function quantityAsked(text: string): number | undefined {
   }
   return undefined;
 }
+
+// ---------- Ask or act ----------
+
+/** A dish, cuisine, taste, price, time, meal or diet: enough to choose a dish without asking. */
+const FOOD_HINT = new RegExp(
+  String.raw`\b(veg|vegetarian|vegan|jain|eggetarian|eggs?|non-?veg|chicken|mutton|fish|prawns?|paneer|gluten|dairy|nuts?|` +
+    String.raw`soy|peanuts?|spicy|teekha|mild|sweet|meetha|desserts?|light|healthy|breakfast|lunch|dinner|snacks?|` +
+    String.raw`biryanis?|dosas?|idlis?|thali|rice|noodles|curry|roti|naan|paratha|chaat|momos?|rolls?|pizza|burger|` +
+    String.raw`chinese|indian|italian|under|below|within|budget|cheap|minutes|mins|rs|rupees)\b|₹|\d`,
+  "i",
+);
+const BROWSING = /\b(show|list|menu|menus|dikhao|dikha|options|see|browse|compare|tell me about|what do you have)\b/i;
+const QUESTION = /\?\s*$|^\s*(is|are|what|which|how|does|do you|can|could|why|when|kya|kaun|kitna|kitne)\b/i;
+/** "make it spicy", "swap that": which dish is meant may really be unclear, so the AI may ask. */
+const POINTS_BACK =
+  /\b(make|swap|change|replace|remove|add|want|get|give)\s+(me\s+)?(it|that|this|them|those|these)\b|\b(it|that|this|them)\s*[.!]?\s*$/i;
+
+/**
+ * True when the message asks for food and already says enough to choose it, so
+ * Genie should search, pick the best match and show the bill instead of asking.
+ * Questions, browsing, edits to the cart and "make it spicy" are left to the AI.
+ */
+export function saysWhatToGet(text: string): boolean {
+  return (
+    FOOD_HINT.test(text) && !BROWSING.test(text) && !QUESTION.test(text) && !POINTS_BACK.test(text) && !EDIT_WORDS.test(text)
+  );
+}

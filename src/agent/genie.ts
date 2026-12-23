@@ -1,6 +1,6 @@
 import {
   createUIMessageStream, generateId, isStepCount, streamText, toUIMessageStream,
-  type LanguageModel, type StepResult, type ToolSet, type UIMessageStreamWriter,
+  type LanguageModel, type ModelMessage, type StepResult, type ToolSet, type UIMessageChunk, type UIMessageStreamWriter,
 } from "ai";
 import { rupees } from "../domain/money";
 import { getProfile } from "../services/accounts";
@@ -11,7 +11,8 @@ import { settings } from "../settings";
 import { instructions } from "./prompt";
 import type { Answer, TwiggyTools } from "./tools";
 import {
-  asksForBill, asksForUsual, asksToTrack, isClearYes, mentionsCancel, quantityAsked, quantityEdit, unclearItems,
+  asksForBill, asksForUsual, asksToTrack, isClearYes, mentionsCancel, quantityAsked, quantityEdit, saysWhatToGet,
+  unclearItems,
 } from "./understand";
 import { orderWaitingForYes, type Waiting } from "./waiting";
 
@@ -138,28 +139,23 @@ class Reply {
     }
     const profile = await getProfile(this.ctx.db, this.ctx.userId);
     const usual = await usualDishes(this.ctx);
-    let failed = false;
+    const rules = instructions({ now: this.ctx.now, profile, cart, usual, history: this.history, asked: quantityAsked(text) ?? quantityEdit(text) });
+    const messages: ModelMessage[] = [...this.history.map(asText).filter((m) => m.content), { role: "user", content: text }];
 
-    const result = streamText({
-      model: this.model,
-      maxRetries: 0, // our own chain already moves on to the next provider
-      instructions: instructions({ now: this.ctx.now, profile, cart, usual, history: this.history, asked: quantityAsked(text) ?? quantityEdit(text) }),
-      messages: [...this.history.map(asText).filter((m) => m.content), { role: "user", content: text }],
-      tools: this.tools.forModel(
-        (name) => name !== "place_order" && (name !== "cancel_order" || mentionsCancel(text)),
-      ),
-      stopWhen: [isStepCount(settings.agent.maxSteps), previewShown],
-      providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
-      onError: () => {
-        failed = true;
-      },
-    });
-
-    const parts = toUIMessageStream({ stream: result.stream, sendStart: false, sendFinish: false, sendReasoning: false });
-    for await (const part of parts) {
-      if (part.type !== "error") this.writer.write(part);
+    let attempt = await this.run(rules, messages, text, true);
+    let steps = attempt.steps;
+    if (attempt.held) {
+      // A message that says what to get is acted on, not asked about. If the AI
+      // asked a question without even searching, the question is dropped and the
+      // AI gets one more try with a firmer rule. Live failure D23.
+      if (!attempt.failed && saysWhatToGet(text) && asksInsteadOfActing(finalText(steps))) {
+        attempt = await this.run(`${rules}\n\n${ACT_NOW}`, messages, text, false);
+        steps = [...steps, ...attempt.steps];
+      } else {
+        for (const part of attempt.held) this.writer.write(part);
+      }
     }
-    if (failed) {
+    if (attempt.failed) {
       return this.say(
         "Sorry, my AI helpers are busy right now. Nothing was ordered and your cart is safe. " +
           "Pick a dish from Browse, or try again in a few minutes.",
@@ -168,7 +164,6 @@ class Reply {
 
     // The bill and the question always come from code, so every order looks the
     // same and the "yes" that follows can only mean one thing.
-    const steps = await result.steps;
     this.writer.write({
       type: "message-metadata",
       messageMetadata: {
@@ -184,13 +179,65 @@ class Reply {
     const lastPreview = used.findLastIndex(({ name, answer }) => name === "preview_order" && answer.ok);
     if (lastPreview > lastChange) return this.say(askToConfirm(used[lastPreview]!.answer));
     if (lastChange >= 0 && used[lastChange]!.answer.items.length > 0) return this.preview();
+    // The AI found dishes and asked "should I add it?" although the message said
+    // what to get. Code adds the dish the AI named and shows the bill, which still
+    // waits for a yes. Live failures D09 and D13.
+    const named = lastChange < 0 && saysWhatToGet(text) ? dishOffered(steps) : undefined;
+    if (named) return this.addOffered(named, text);
     // The AI offered to place an order but showed no bill. A "yes" must always
     // answer a bill, so code shows the cart's bill now.
-    const offered = OFFERS_TO_ORDER.test(steps.at(-1)?.text ?? "");
+    const offered = OFFERS_TO_ORDER.test(finalText(steps));
     if (lastChange < 0 && offered && cart.items?.length > 0) return this.preview();
-    if (!steps.some((step) => step.text.trim())) {
+    if (!attempt.steps.some((step) => step.text.trim())) {
       this.say("Sorry, I did not get that. Tell me a dish, a cuisine or a budget, and I will find something.");
     }
+  }
+
+  /**
+   * Streams one AI answer into the chat. With hold, a reply that calls no tool is
+   * kept back until it is finished, so code can check it before anyone sees it.
+   * A reply with a tool goes out live, as soon as the first tool starts.
+   */
+  private async run(rules: string, messages: ModelMessage[], text: string, hold: boolean) {
+    let failed = false;
+    const result = streamText({
+      model: this.model,
+      maxRetries: 0, // our own chain already moves on to the next provider
+      instructions: rules,
+      messages,
+      tools: this.tools.forModel(
+        (name) => name !== "place_order" && (name !== "cancel_order" || mentionsCancel(text)),
+      ),
+      stopWhen: [isStepCount(settings.agent.maxSteps), previewShown],
+      providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
+      onError: () => {
+        failed = true;
+      },
+    });
+
+    let held: UIMessageChunk[] | null = hold ? [] : null;
+    const parts = toUIMessageStream({ stream: result.stream, sendStart: false, sendFinish: false, sendReasoning: false });
+    for await (const part of parts) {
+      if (part.type === "error") continue;
+      if (held && part.type.startsWith("tool-")) {
+        for (const kept of held) this.writer.write(kept);
+        held = null;
+      }
+      if (held) held.push(part);
+      else this.writer.write(part);
+    }
+    if (failed) {
+      for (const kept of held ?? []) this.writer.write(kept);
+      return { failed, held: null, steps: [] as StepResult<ToolSet>[] };
+    }
+    return { failed, held, steps: await result.steps };
+  }
+
+  private async addOffered(dishId: string, text: string) {
+    const answer = await this.use("add_to_cart", { dish_id: dishId, quantity: quantityAsked(text) ?? 1 });
+    if (!answer.ok) return this.say(answer.message ?? "I could not add that.");
+    this.say("I have put it in your cart so you can see the bill. Ask for something else to change it.");
+    return this.preview();
   }
 
   // ---------- Writing to the chat ----------
@@ -216,6 +263,62 @@ class Reply {
 
 /** "Shall I place this order?", "Should I confirm the order?" and the like. */
 const OFFERS_TO_ORDER = /\b(place|confirm|go ahead with)\b[^.?!]{0,30}\border\b|\bshall i (place|order)\b/i;
+
+/** "Should I add it?", "Would you like me to add one of these?", "Which one would you like?" */
+const OFFERS_TO_ADD =
+  /\b(should|shall|can|may) i add\b|\b(would|do) you (like|want) (me )?to (add|order|have)\b|\bwant me to add\b|\bwhich (one|of these)\b/i;
+
+/** When the AI offers something other than what was asked for, its question is the right answer. */
+const OFFERS_ALTERNATIVE =
+  /\b(instead|alternatives?|however|unfortunately|sorry|can['’]t|cannot|not available|isn['’]t available|no longer|but)\b/i;
+
+const ACT_NOW =
+  "The user's message already says what they want. Do not ask a question. Call search_restaurants with the hints " +
+  "in the message, choose the best match yourself, add it with add_to_cart, then call preview_order. " +
+  "If nothing fits, say so in one short sentence and add nothing.";
+
+function finalText(steps: StepResult<ToolSet>[]): string {
+  return steps.at(-1)?.text.trim() ?? "";
+}
+
+/**
+ * A question such as "Anything specific you'd like?". Not an offer of something
+ * else, and not "shall I place this order?", which code answers with the bill.
+ */
+function asksInsteadOfActing(reply: string): boolean {
+  return reply.includes("?") && !OFFERS_ALTERNATIVE.test(reply) && !OFFERS_TO_ORDER.test(reply);
+}
+
+/**
+ * The dish the AI named in "should I add X?", taken from this turn's search or
+ * menu results. Undefined if a lookup came back empty, because then the AI is
+ * offering something other than what was asked for.
+ */
+function dishOffered(steps: StepResult<ToolSet>[]): string | undefined {
+  const reply = finalText(steps);
+  if (!OFFERS_TO_ADD.test(reply) || OFFERS_ALTERNATIVE.test(reply)) return undefined;
+  const lookups = steps.flatMap(resultsOf).filter(({ name }) => name === "search_restaurants" || name === "get_menu");
+  if (lookups.length === 0) return undefined;
+  if (lookups.some(({ answer }) => !answer.ok || (answer.restaurants ?? answer.dishes ?? []).length === 0)) return undefined;
+
+  const candidates = lookups.flatMap(({ name, answer }) =>
+    name === "get_menu"
+      ? (answer.dishes as { dish_id: string; name: string }[]).map((dish) => ({ ...dish, restaurant: answer.restaurant.name as string }))
+      : (answer.restaurants as { name: string; dishes: { dish_id: string; name: string }[] }[]).flatMap((place) =>
+          place.dishes.map((dish) => ({ ...dish, restaurant: place.name })),
+        ),
+  );
+  const said = plain(reply);
+  const found = candidates
+    .map((dish, order) => ({ dish, order, at: said.indexOf(plain(dish.name)), here: said.includes(plain(dish.restaurant)) }))
+    .filter(({ at }) => at >= 0)
+    .sort((a, b) => a.at - b.at || b.dish.name.length - a.dish.name.length || Number(b.here) - Number(a.here) || a.order - b.order);
+  return found[0]?.dish.dish_id;
+}
+
+function plain(text: string): string {
+  return ` ${text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+}
 
 function previewShown({ steps }: { steps: StepResult<ToolSet>[] }): boolean {
   return resultsOf(steps.at(-1)!).at(-1)?.name === "preview_order" && resultsOf(steps.at(-1)!).at(-1)!.answer.ok;
