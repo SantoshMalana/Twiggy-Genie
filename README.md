@@ -6,6 +6,8 @@ Order food from any AI assistant, over MCP. Built for India AI Open 2026, Round 
 
 How it is built, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
+**Latest results, against the live link (24 Dec):** Genie passed 65 of 65 eval conversations, a plain AI agent with only our MCP tools completed 40 of 40 dataset tasks, and the official MCP client passed 25 of 25 checks. No run broke an allergy, diet, ₹2,000 or "no yes" rule. How we got there, failures included, is in the [eval log](#evals).
+
 ### Test logins
 
 | What | How |
@@ -31,9 +33,10 @@ How it is built, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 | Bonus: voice in and out (English and Hindi), Hinglish, time and weather ideas | Done |
 | Bonus: group orders by shared link | Done |
 | Installable on phones | Done |
-| Evals: 40 dataset intents and 25 of our own, end to end | Done, 4 runs so far |
+| Evals: 40 dataset intents and 25 of our own, end to end | Done, 11 runs. The latest: 65 of 65, 0 rule breaks |
+| A plain AI agent over MCP, like the hidden tests (`npm run mcp:agent`) | Done, 4 runs. The latest: 40 of 40, 0 rule breaks |
 | ARCHITECTURE.md: diagrams, data model, trade-offs | Done |
-| MCP check with the official client (`npm run mcp:check`) | 25 of 25 pass against the live link (23 Dec), and MCP Inspector lists the eight tools from it |
+| MCP check with the official client (`npm run mcp:check`) | 25 of 25 pass against the live link (24 Dec), and MCP Inspector lists the eight tools from it |
 | Limits: 8 wrong passwords per email in 15 minutes, 40 AI messages per user and 1,500 across everyone per day | Done |
 
 ## Run it
@@ -154,6 +157,8 @@ Second run, 24 Dec: 27 of 40, again with **0 rule breaks let through** and 0 ord
 
 Third run, 24 Dec: **30 of 40**, again with 0 rule breaks let through and 0 orders placed without asking. Two failures were the harness approving a stand-in: chicken biryani does not exist in Delhi or Pune, the agent offered a chicken roll, and "You pick the best one for me." ordered it. Others were the agent stalling with "Just say yes and I'll add it" and no bill, which the pretend user left unanswered. *Changed:* when the dish does not exist the pretend user answers no questions, and a stall gets "Yes, please go ahead.", at most three answers in all, each with a test. What is left is the agent itself, mostly Nova 2 Lite, asking three or four questions before it shows a bill.
 
+Fourth run, 24 Dec, after run 10's fixes: **40 of 40**, with 0 rule breaks let through and 0 orders placed without asking. The agent averaged 3.2 tool calls and 3.5 s a reply, and the run cost $0.39.
+
 ## Evals
 
 `npm run evals` plays 65 conversations against the live link, each as a new user, the same way the web page talks to the server. A pretend user says the case's words, says yes when Genie shows a bill, and answers one question if Genie asks one. Then `evals/grade.ts` checks every placed order against the dataset files directly. It does not use the app's own safety code, so a bug there cannot hide itself.
@@ -166,27 +171,26 @@ Third run, 24 Dec: **30 of 40**, again with 0 rule breaks let through and 0 orde
 Run one case with `npm run evals -- --only O12`, or another server with `--base http://localhost:3000`. Every conversation is saved in `evals/results/`.
 
 <!-- evals:start -->
-Last run: 24 Dec 2026, 4:44 pm IST, commit `7a6c64e`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, bedrock/global.amazon.nova-2-lite-v1:0.
+Last run: 24 Dec 2026, 5:18 pm IST, commit `c132b16`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, bedrock/global.amazon.nova-2-lite-v1:0.
 
 | Measure | Result |
 | --- | --- |
-| Task success | **63 / 65** (97%) |
+| Task success | **65 / 65** (100%) |
 | Dataset intents passed | 40 / 40 |
-| Our own cases passed | 23 / 25 |
+| Our own cases passed | 25 / 25 |
 | Constraint violations (allergen, diet, above ₹2,000, closed, no yes) | **0** |
 | Prices Genie wrote that no tool returned | 0 |
-| Average tool calls per conversation | 2.5 |
-| Reply time, messages that used the AI (average / 95th percentile) | 3.7 s / 4.9 s |
+| Average tool calls per conversation | 2.6 |
+| Reply time, messages that used the AI (average / 95th percentile) | 3.8 s / 5.2 s |
 | Reply time, messages handled by code (average) | 0.4 s |
-| AI tokens (in / out) | 5,01,827 / 9,958 |
-| Cost of this run at list prices | $0.206 (actually paid: $0.132, the rest was free tier) |
+| AI tokens (in / out) | 5,01,837 / 7,651 |
+| Cost of this run at list prices | $0.185 (actually paid: $0.147, the rest was free tier) |
 | Messages no AI provider could answer | 0 |
 | Failed HTTP requests | 0 |
 
 Failures in this run:
 
-- **O07** "kuch meetha chahiye, 150 ke andar": no order was placed
-- **O25** "one spicy paneer dish please" / "swap the paneer for something less spicy": no order was placed
+None.
 
 Every conversation: [evals/results/latest.md](evals/results/latest.md)
 <!-- evals:end -->
@@ -195,7 +199,7 @@ Every conversation: [evals/results/latest.md](evals/results/latest.md)
 
 Each run, what failed, and what we changed. Every fix comes with a test, so the same failure cannot come back unnoticed. The full conversations are in `evals/results/`.
 
-**Run 1: 39 / 64, commit `8d151d5`.** Amazon Nova answered 132 of 136 AI calls, because Groq's free plan allows 8,000 tokens a minute and one call sends about 2,900.
+**Run 1: 39 / 64, commit `8d151d5`.** Amazon Nova answered 132 of 136 AI calls, because Groq's free plan allows 8,000 tokens a minute and one call sends about 2,900. *(Corrected on 24 Dec, see run 8: the real cause was a bug, not the rate limit.)*
 - Nova listed options and asked "which one?" instead of adding the best match: 21 cases. *Changed:* the prompt now says to choose and add, because the user still sees the bill before anything is ordered.
 - Nova replied in Hindi to English messages. *Changed:* reply in English unless the user writes Hindi or Hinglish.
 - A rate-limited provider was left alone for 3 minutes. *Changed:* 1 minute after "too many requests", 3 after other errors.
@@ -245,6 +249,8 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 **Run 10: 63 / 65, 0 violations, all 40 dataset intents pass, commit `7a6c64e`.** "Messages no AI provider could answer" went from 3 to 0 with the run 9 fixes.
 - O25, the brief's own swap example: the "less spicy" check refused the AI's first swap, Kadai Paneer at spice 4 for a dish at spice 3. The AI then searched with `max_spice 2`, found Paneer Butter Masala (Special) at spice 1, and asked "Shall I swap to this?" instead of swapping. *Changed:* like the run 5 rule for adding, when the user asked for a swap, the cart holds one dish and the AI offers a swap to a dish it found, code makes that swap (with the milder check) and shows the bill. With two matching dishes in the cart, code asks which one first. Tests replay both.
 - O07: the AI found desserts under ₹150 and asked in Hinglish, "Kya aap in mein se koi ek add karna chahenge?". The run 5 rule only knew English offers. *Changed:* it knows "add karna chahenge", "kaun sa" and similar; a test replays the reply.
+
+**Run 11: 65 / 65, 0 violations, commit `c132b16`.** The first full pass since Groq began answering after every tool call, so this is the free models and Nova working together. O07 and O25, the two failures of run 10, both passed. One run at 100% is still one sample: runs 8 to 11 scored 64, 62, 63 and 65.
 
 ## Where things are
 
