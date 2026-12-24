@@ -143,6 +143,10 @@ class Reply {
     const messages: ModelMessage[] = [...this.history.map(asText).filter((m) => m.content), { role: "user", content: text }];
 
     let attempt = await this.run(rules, messages, text, true);
+    // A provider that failed after it began writing, but before any tool ran, changed
+    // nothing, so one more try goes to the next provider (the failed one now rests).
+    // Run 9, D02: Groq wrote a sentence, then sent a broken tool call.
+    if (attempt.failed && !attempt.ranTool) attempt = await this.run(rules, messages, text, false);
     let steps = attempt.steps;
     if (attempt.held) {
       // A message that says what to get is acted on, not asked about. If the AI
@@ -219,9 +223,11 @@ class Reply {
     });
 
     let held: UIMessageChunk[] | null = hold ? [] : null;
+    let ranTool = false;
     const parts = toUIMessageStream({ stream: result.stream, sendStart: false, sendFinish: false, sendReasoning: false });
     for await (const part of parts) {
       if (part.type === "error") continue;
+      if (part.type === "tool-output-available" || part.type === "tool-output-error") ranTool = true;
       if (held && part.type.startsWith("tool-")) {
         for (const kept of held) this.writer.write(kept);
         held = null;
@@ -231,9 +237,9 @@ class Reply {
     }
     if (failed) {
       for (const kept of held ?? []) this.writer.write(kept);
-      return { failed, held: null, steps: [] as StepResult<ToolSet>[] };
+      return { failed, ranTool, held: null, steps: [] as StepResult<ToolSet>[] };
     }
-    return { failed, held, steps: await result.steps };
+    return { failed, ranTool, held, steps: await result.steps };
   }
 
   private async addOffered(dishId: string, text: string) {

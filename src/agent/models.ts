@@ -45,14 +45,18 @@ export function chainedModel(
         const started = Date.now();
         const log = (result: string, extra = {}) =>
           logEvent({ kind: "llm", name, result, ms: Date.now() - started, ...extra });
-        try {
-          return await startStream(name, model, call, options.timeoutMs, log);
-        } catch (error) {
-          if (call.abortSignal?.aborted) throw error; // the user left, so stop
+        const fail = (error: unknown) => {
           const reason = errorName(error);
           const rest = reason === "HTTP_429" ? (options.rateLimitedRestMs ?? options.restMs) : options.restMs;
           rests.set(name, Date.now() + rest);
           log(reason);
+        };
+        try {
+          // A provider that breaks halfway through a reply rests too, so a retry goes elsewhere (run 9).
+          return await startStream(name, model, call, options.timeoutMs, log, fail);
+        } catch (error) {
+          if (call.abortSignal?.aborted) throw error; // the user left, so stop
+          fail(error);
         }
       }
       throw new NoModelAvailable("Every AI provider failed or is resting");
@@ -63,6 +67,9 @@ export function chainedModel(
 type CallOptions = Parameters<LanguageModelV4["doStream"]>[0];
 type StreamResult = Awaited<ReturnType<LanguageModelV4["doStream"]>>;
 
+/** Parts that come before an answer. Reasoning is one: a model can reason and then say nothing (24 Dec). */
+const NOT_YET = new Set(["stream-start", "response-metadata", "raw", "ping", "reasoning-start", "reasoning-delta", "reasoning-end"]);
+
 /** Waits for the first real word or tool call. Until then, nothing has been shown and we may switch. */
 async function startStream(
   name: string,
@@ -70,6 +77,7 @@ async function startStream(
   call: CallOptions,
   timeoutMs: number,
   log: (result: string, extra?: object) => void,
+  fail: (error: unknown) => void,
 ): Promise<StreamResult> {
   const timeout = new AbortController();
   const signals = [timeout.signal, ...(call.abortSignal ? [call.abortSignal] : [])];
@@ -88,10 +96,11 @@ async function startStream(
     const held: LanguageModelV4StreamPart[] = [];
     for (;;) {
       const { done, value } = await reader.read();
-      if (done) throw new Error("Empty answer");
+      // Finished without a word or a tool call: the next provider gets the turn.
+      if (done || value.type === "finish") throw new Error("Empty answer");
       if (value.type === "error") throw value.error;
       held.push(value);
-      if (!["stream-start", "response-metadata", "raw", "ping"].includes(value.type)) break;
+      if (!NOT_YET.has(value.type)) break;
     }
     // Says which provider answered, so the evals can report it and work out the cost.
     held.splice(held.length - 1, 0, { type: "response-metadata", modelId: name });
@@ -100,8 +109,13 @@ async function startStream(
 
   try {
     const { result, reader, held } = await Promise.race([begin(), tooSlow]);
+    let broke = false;
     const note = (part: LanguageModelV4StreamPart) => {
-      if (part.type !== "finish") return;
+      if (part.type === "error" && !broke) {
+        broke = true;
+        fail(part.error);
+      }
+      if (part.type !== "finish" || broke) return;
       log("OK", {
         tokens_in: part.usage.inputTokens.total ?? 0,
         tokens_out: part.usage.outputTokens.total ?? 0,

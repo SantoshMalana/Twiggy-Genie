@@ -284,6 +284,72 @@ describe("AI providers", () => {
     expect(reply.metadata.ms).toBeGreaterThanOrEqual(0);
   });
 
+  test("a provider that reasons and then says nothing counts as failed; the next one answers (24 Dec)", async () => {
+    const usage = {
+      inputTokens: { total: 50, noCache: 50, cacheRead: undefined, cacheWrite: undefined },
+      outputTokens: { total: 5, text: 0, reasoning: 5 },
+    };
+    const silent = new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: simulateReadableStream({
+          chunks: [
+            { type: "reasoning-start", id: "r" },
+            { type: "reasoning-delta", id: "r", delta: "The user wants a dessert." },
+            { type: "reasoning-end", id: "r" },
+            { type: "finish", usage, finishReason: { unified: "stop", raw: undefined } },
+          ] as LanguageModelV4StreamPart[],
+        }),
+      }),
+    });
+    const reply = await chat(await newUser(db), "hello", chain(silent, script("Hello! I can order food for you.")));
+    expect(reply.text).toBe("Hello! I can order food for you.");
+    expect(reply.metadata.llm.map((step: { model: string }) => step.model)).toEqual(["p1"]);
+  });
+
+  test("a provider that reasons, then sends a broken tool call, counts as failed; the next one answers (run 9)", async () => {
+    const broken = new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: simulateReadableStream({
+          chunks: [
+            { type: "reasoning-start", id: "r" },
+            { type: "reasoning-delta", id: "r", delta: "Search with limit 20." },
+            { type: "reasoning-end", id: "r" },
+            { type: "error", error: new Error("Tool call validation failed: /limit: maximum: got 20, want 10") },
+          ] as LanguageModelV4StreamPart[],
+        }),
+      }),
+    });
+    const ctx = await newUser(db);
+    const reply = await chat(ctx, "dosa", chain(broken, script(addDosa, preview)));
+    expect(reply.used).toEqual(["add_to_cart", "preview_order"]);
+    expect(reply.metadata.llm.map((step: { model: string }) => step.model)).toEqual(["p1", "p1"]);
+  });
+
+  test("a provider that fails after writing, before any tool ran, gets one more try from the next provider (run 9, D02)", async () => {
+    const usage = {
+      inputTokens: { total: 50, noCache: 50, cacheRead: undefined, cacheWrite: undefined },
+      outputTokens: { total: 5, text: 5, reasoning: undefined },
+    };
+    const halfway = new MockLanguageModelV4({
+      doStream: async () => ({
+        stream: simulateReadableStream({
+          chunks: [
+            { type: "text-start", id: "t" },
+            { type: "text-delta", id: "t", delta: "I'll grab a dosa for you. " },
+            { type: "text-end", id: "t" },
+            { type: "error", error: new Error("Tool call validation failed") },
+            { type: "finish", usage, finishReason: { unified: "error", raw: undefined } },
+          ] as LanguageModelV4StreamPart[],
+        }),
+      }),
+    });
+    const ctx = await newUser(db);
+    const reply = await chat(ctx, "dosa", chain(halfway, script(addDosa, preview)));
+    expect(reply.used).toEqual(["add_to_cart", "preview_order"]);
+    expect(reply.text).toMatch(/Shall I place this order\?$/);
+    expect(halfway.doStreamCalls).toHaveLength(1); // it rests; the retry went to the next provider
+  });
+
   test("a provider that never answers is given up on, then left alone", async () => {
     const stuck = new MockLanguageModelV4({ doStream: () => new Promise(() => {}) });
     const model = chain(stuck, script("Hi!", "Hi again!"));

@@ -49,8 +49,9 @@ export const settings = {
       { provider: "gemini", model: "gemini-3.5-flash-lite" },
       { provider: "groq", model: "openai/gpt-oss-120b" },
       { provider: "groq", model: "qwen/qwen3.8-27b" },
+      { provider: "bedrock", model: "global.amazon.nova-2-lite-v1:0" }, // paid, but steadier than the smallest free one
+      // Free, but it sent broken tool calls in run 9 (a limit of 20, empty fields, bad JSON), so it comes after Nova.
       { provider: "groq", model: "openai/gpt-oss-20b" },
-      { provider: "bedrock", model: "global.amazon.nova-2-lite-v1:0" }, // paid from AWS credits, so after the free ones
       { provider: "openrouter", model: "openrouter/free" },
       { provider: "openai", model: "gpt-6-luna" },
     ],
