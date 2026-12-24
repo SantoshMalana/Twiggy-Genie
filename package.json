@@ -18,7 +18,8 @@
     "db:seed": "tsx --env-file=.env src/db/seed-cli.ts",
     "ai:check": "tsx --env-file=.env src/agent/check-cli.ts",
     "evals": "tsx evals/run.ts",
-    "mcp:check": "tsx scripts/mcp-check.ts"
+    "mcp:check": "tsx scripts/mcp-check.ts",
+    "mcp:agent": "tsx --env-file=.env evals/mcp-agent.ts"
   },
   "dependencies": {
     "@ai-sdk/amazon-bedrock": "^5.0.171",
