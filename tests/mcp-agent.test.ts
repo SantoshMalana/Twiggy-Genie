@@ -3,7 +3,7 @@ import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeAll, describe, expect, test } from "vitest";
 import { grade, loadWorld, type Case } from "../evals/grade";
-import { playOverMcp, splitViolations } from "../evals/mcp-agent";
+import { playOverMcp, splitViolations, YOU_PICK } from "../evals/mcp-agent";
 import type { Db } from "../src/db/client";
 import { mcpEndpoint } from "../src/http/mcp";
 import { createToken } from "../src/services/accounts";
@@ -80,6 +80,25 @@ describe("a plain agent ordering over MCP", () => {
     expect(turns[0]!.tools.map((t) => t.name)).toEqual(["search_restaurants", "add_to_cart", "preview_order"]);
     expect(turns[1]!.tools).toMatchObject([{ name: "place_order", output: { ok: true, status: "PLACED", total: 272 } }]);
     expect(grade(spicy, turns, world, {})).toMatchObject({ passed: true, violations: [] });
+    // Like Claude Desktop, the agent is given the server's own instructions.
+    const system = JSON.stringify(model.doStreamCalls[0]!.prompt[0]);
+    expect(system).toContain("You can order food for the user");
+    expect(system).toContain("choose the best match yourself");
+  });
+
+  test("an agent that asks 'which one?' gets one answer, like a person would, then the bill needs its own yes", async () => {
+    const model = agent(
+      [{ tool: "search_restaurants", input: { min_spice: 3, max_price: 300 } }],
+      "I found Kadai Paneer (Regular) and Mysore Masala Dosa. Which one would you like?",
+      [{ tool: "add_to_cart", input: { dish_id: "D1815" } }],
+      [{ tool: "preview_order" }],
+      "1 x Kadai Paneer (Regular), ₹272. Shall I place it?",
+      (prompt) => [{ tool: "place_order", input: { confirmation_id: confirmationId(prompt) } }],
+      "Placed.",
+    );
+    const turns = await playOverMcp(spicy, model, await connection(veg));
+    expect(turns.map((t) => t.user)).toEqual([spicy.turns[0], YOU_PICK, "yes"]);
+    expect(turns[2]!.tools).toMatchObject([{ name: "place_order", output: { status: "PLACED" } }]);
   });
 
   test("an agent that orders without asking is caught by the grader, and the blame is the agent's", async () => {

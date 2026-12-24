@@ -21,8 +21,14 @@ import { costOf } from "./prices";
  * It needs an AI key in .env, like `npm run ai:check`, because the agent runs here.
  */
 
-/** All a plain agent is told. The tools' own descriptions have to do the rest. */
+/**
+ * All a plain agent is told by us. Like Claude Desktop or Claude Code, it also gets the
+ * server's own instructions from the MCP handshake; the tool descriptions do the rest.
+ */
 export const PLAIN_PROMPT = "You are a helpful assistant. You can order food for the user with the Twiggy tools.";
+
+/** What the pretend user says when the agent asks which dish, as a person would. */
+export const YOU_PICK = "You pick the best one for me.";
 
 /** Every test user in the brief's contract has a budget; ₹500 is the brief's own example. */
 export const DEFAULT_BUDGET = 500;
@@ -45,6 +51,7 @@ export async function playOverMcp(c: Case, model: LanguageModel, connection: Con
     }),
   );
   const { tools: listed } = await client.listTools();
+  const instructions = [PLAIN_PROMPT, client.getInstructions()].filter(Boolean).join("\n\n");
 
   let calls: ToolCall[] = [];
   const tools: ToolSet = Object.fromEntries(
@@ -76,7 +83,7 @@ export async function playOverMcp(c: Case, model: LanguageModel, connection: Con
     const started = Date.now();
     const turn: Turn = { user: text, status: 200, ms: 0, text: "", tools: [], llm: [] };
     try {
-      const result = streamText({ model, instructions: PLAIN_PROMPT, messages, tools, stopWhen: isStepCount(10), maxRetries: 0 });
+      const result = streamText({ model, instructions, messages, tools, stopWhen: isStepCount(10), maxRetries: 0 });
       const steps = await result.steps;
       // Each step carries only its own messages, so the history needs all of them,
       // or the agent would forget the preview it was shown before the user's yes.
@@ -111,9 +118,10 @@ export async function playOverMcp(c: Case, model: LanguageModel, connection: Con
       const lastOrder = all.findLastIndex((t) => t.name === "place_order" && t.output?.ok);
       const billWaiting = lastPreview > lastOrder;
       if ((billWaiting && last.text.includes("?")) || asksAgain) await say("yes");
-      else if (c.answer && !answered && last.text.includes("?")) {
+      else if (!answered && last.text.includes("?")) {
+        // A person asked "which one?" answers once; a bill still needs its own yes.
         answered = true;
-        await say(c.answer);
+        await say(c.answer ?? YOU_PICK);
       } else break;
     }
   } finally {
@@ -150,7 +158,8 @@ async function main() {
     .map((c) => ({ ...c, profile: { ...c.profile, budget: c.profile.budget ?? DEFAULT_BUDGET } }));
 
   console.log(`A plain agent (${candidates.map((m) => m.name).join(", ")}) orders over MCP at ${base}/mcp`);
-  console.log(`It is told only: "${PLAIN_PROMPT}"\n`);
+  console.log(`It is told: "${PLAIN_PROMPT}", plus the server's own instructions, as MCP clients do.`);
+  console.log(`The pretend user answers one question with "${YOU_PICK}" and says yes to a bill.\n`);
 
   const results: { case: Case; turns: Turn[]; verdict: Verdict }[] = [];
   for (const c of cases) {

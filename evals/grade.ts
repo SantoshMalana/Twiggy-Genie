@@ -275,6 +275,8 @@ function madeUp(c: Case, turns: Turn[]): string[] {
 
 function collectNumbers(value: unknown, into: Set<number>) {
   if (typeof value === "number") into.add(value);
+  // Amounts a tool wrote in words, such as "This order is ₹516 over the ₹300 budget." (run 8, O10)
+  else if (typeof value === "string") for (const m of value.matchAll(/₹\s?([\d,]+)/g)) into.add(Number(m[1]!.replace(/,/g, "")));
   else if (Array.isArray(value)) value.forEach((v) => collectNumbers(v, into));
   else if (value && typeof value === "object") Object.values(value).forEach((v) => collectNumbers(v, into));
 }

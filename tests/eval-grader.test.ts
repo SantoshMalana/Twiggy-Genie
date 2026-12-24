@@ -52,6 +52,14 @@ describe("the eval grader", () => {
     expect(grade(c({}, profile), [turn("dosa", [bill]), turn("yes", [order("O1", [["D0001", 1]], 343)])], world).violations).toEqual([]);
   });
 
+  test("an amount a tool wrote in words is not a made-up price (run 8, O10)", () => {
+    const profile = { ...veg, budget: 300 };
+    const warned: ToolCall = { ...bill, output: { ok: true, total: 816, warnings: ["This order is ₹516 over the ₹300 budget."] } };
+    const said = "3 x Paneer Butter Masala: ₹816. That is ₹516 over your ₹300 budget. Shall I place this order?";
+    expect(grade(c({}, profile), [turn("paneer for 3", [warned], said)], world).madeUpPrices).toEqual([]);
+    expect(grade(c({}, profile), [turn("paneer for 3", [warned], "That is ₹517 over.")], world).madeUpPrices).toEqual(["₹517"]);
+  });
+
   test("over budget, the bill and the reply must both say by how much", () => {
     const profile = { ...veg, budget: 300 };
     const e = c({ order: "required", bill_says_over_budget: true }, profile);
