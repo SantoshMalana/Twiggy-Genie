@@ -1,9 +1,11 @@
-import { generateText, tool } from "ai";
+import { generateText, isStepCount, tool } from "ai";
 import { z } from "zod";
 import { configuredModels, errorName, KEYS } from "./models";
 
 // Run with "npm run ai:check". Asks every configured model one small question
-// that needs a tool, because a model that cannot call tools is no use to Genie.
+// that needs a tool, then sends the tool's result back for an answer, because
+// Genie's turns always go on after a tool. A check of the first call alone missed
+// that every Groq model failed the second step (24 Dec).
 
 const MEANING: Record<string, string> = {
   HTTP_400: "the provider did not accept the key or the request",
@@ -24,25 +26,35 @@ for (const [provider, name] of Object.entries(KEYS)) {
 const search = tool({
   description: "Searches dishes",
   inputSchema: z.object({ query: z.string() }),
+  execute: async () => ({ dishes: [{ name: "Masala Dosa", price: 120 }] }),
 });
 
 let working = 0;
 for (const { name, model } of configuredModels()) {
   const started = Date.now();
+  let steps = 0;
   try {
-    const { toolCalls } = await generateText({
+    const result = await generateText({
       model,
       tools: { search },
-      prompt: "Use the search tool to find a dosa.",
+      prompt: "Use the search tool to find a dosa, then tell me its price.",
+      stopWhen: isStepCount(2),
       maxRetries: 0,
       abortSignal: AbortSignal.timeout(30_000),
+      onStepFinish: () => void steps++,
     });
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
-    if (toolCalls.length > 0) working++;
-    console.log(toolCalls.length > 0 ? `OK  ${name}: ${seconds} s` : `!   ${name}: answered, but did not use the tool`);
+    const usedTool = result.steps.some((step) => step.toolCalls.length > 0);
+    if (usedTool && steps >= 2) working++;
+    console.log(
+      !usedTool ? `!   ${name}: answered, but did not use the tool`
+      : steps < 2 ? `!   ${name}: used the tool, but gave no answer after its result`
+      : `OK  ${name}: tool and answer after it, ${seconds} s`,
+    );
   } catch (error) {
     const code = errorName(error);
-    console.log(`!   ${name}: ${MEANING[code] ?? "could not be reached"} (${code})`);
+    const when = steps === 1 ? "the first call worked, but the call after the tool result failed: " : "";
+    console.log(`!   ${name}: ${when}${MEANING[code] ?? "could not be reached"} (${code})`);
     console.log(`    The provider said: ${providerMessage(error)}`);
   }
 }

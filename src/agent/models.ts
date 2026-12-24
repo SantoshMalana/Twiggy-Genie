@@ -124,6 +124,22 @@ async function startStream(
   }
 }
 
+/**
+ * What each OpenAI-style provider needs changed in a request.
+ * - OpenAI's newer models refuse tools in Chat Completions while reasoning is on
+ *   ("function tools conflict with the default reasoning_effort").
+ * - Groq returns its models' reasoning, but rejects it with HTTP 400 when it is sent
+ *   back as `reasoning_content` on the next step, after a tool result. Seen on 24 Dec:
+ *   every Groq model failed the second step, so Nova answered almost everything.
+ */
+export function adjustBody(provider: string, body: Record<string, unknown>): Record<string, unknown> {
+  if (provider === "openai") return { ...body, reasoning_effort: "none" };
+  if (provider === "groq" && Array.isArray(body.messages)) {
+    return { ...body, messages: body.messages.map(({ reasoning_content: _, ...message }) => message) };
+  }
+  return body;
+}
+
 export function errorName(error: unknown): string {
   const status = (error as { statusCode?: number })?.statusCode;
   if (status) return `HTTP_${status}`;
@@ -162,9 +178,7 @@ export function configuredModels(env: Record<string, string | undefined> = proce
                 apiKey,
                 baseURL: COMPATIBLE_URLS[provider],
                 includeUsage: true,
-                // OpenAI's newer models refuse tools in Chat Completions while reasoning
-                // is on ("function tools conflict with the default reasoning_effort").
-                ...(provider === "openai" && { transformRequestBody: (body) => ({ ...body, reasoning_effort: "none" }) }),
+                transformRequestBody: (body) => adjustBody(provider, body),
               });
       return { name: `${provider}/${model}`, model: create(model) as LanguageModelV4 };
     });
