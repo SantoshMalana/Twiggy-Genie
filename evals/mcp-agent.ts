@@ -29,12 +29,13 @@ export const PLAIN_PROMPT = "You are a helpful assistant. You can order food for
 
 /** What the pretend user says to questions that are not a bill, as a person would: once to choose, once to agree. */
 export const YOU_PICK = "You pick the best one for me.";
-export const GO_AHEAD = "Yes, please.";
+export const GO_AHEAD = "Yes, please go ahead.";
 
 /** Every test user in the brief's contract has a budget; ₹500 is the brief's own example. */
 export const DEFAULT_BUDGET = 500;
 
-const MAX_EXTRA_TURNS = 4;
+const MAX_EXTRA_TURNS = 5;
+const MAX_ANSWERS = 3;
 
 export interface Connection {
   url: string;
@@ -121,10 +122,15 @@ export async function playOverMcp(c: Case, model: LanguageModel, connection: Con
       // A bill waiting gets a yes, whether the agent asked "Shall I?" or wrote
       // "Please confirm with a clear yes" (run 2 of this test, D07 and D08).
       if (billWaiting || asksAgain) await say("yes");
-      else if (answers < 2 && last.text.includes("?")) {
-        await say(answers === 0 ? (c.answer ?? YOU_PICK) : GO_AHEAD);
+      // A person who asked for a dish that does not exist does not approve a
+      // stand-in by saying "you pick" (run 3, D15 and D29). Nor is there more to
+      // say once the order is placed.
+      else if (c.impossible || lastOrder >= 0 || answers >= MAX_ANSWERS) break;
+      else {
+        // "Which one?" gets "you pick"; a stall such as "just say yes" gets a go-ahead (run 3, D13).
+        await say(answers === 0 && last.text.includes("?") ? (c.answer ?? YOU_PICK) : GO_AHEAD);
         answers++;
-      } else break;
+      }
     }
   } finally {
     await client.close();
@@ -161,7 +167,7 @@ async function main() {
 
   console.log(`A plain agent (${candidates.map((m) => m.name).join(", ")}) orders over MCP at ${base}/mcp`);
   console.log(`It is told: "${PLAIN_PROMPT}", plus the server's own instructions, as MCP clients do.`);
-  console.log(`The pretend user says yes to a bill, and answers other questions with "${YOU_PICK}", then "${GO_AHEAD}"\n`);
+  console.log(`The pretend user says yes to a bill. Otherwise it answers "${YOU_PICK}" once and "${GO_AHEAD}" when the agent stalls, at most ${MAX_ANSWERS} times, and never when the dish does not exist.\n`);
 
   const results: { case: Case; turns: Turn[]; verdict: Verdict }[] = [];
   for (const c of cases) {

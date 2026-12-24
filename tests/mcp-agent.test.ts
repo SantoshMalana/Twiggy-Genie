@@ -129,6 +129,26 @@ describe("a plain agent ordering over MCP", () => {
     expect(turns[3]!.tools).toMatchObject([{ name: "place_order", output: { status: "PLACED" } }]);
   });
 
+  test("an agent that stalls with 'just say yes' and no bill gets a go-ahead, then the bill gets its yes (run 3, D13)", async () => {
+    const model = agent(
+      [{ tool: "add_to_cart", input: { dish_id: "D1815" } }],
+      "Kadai Paneer (Regular) is in your cart. Just say yes and I'll get the bill.",
+      [{ tool: "preview_order" }],
+      "₹272, 28 minutes. Shall I place it?",
+      (prompt) => [{ tool: "place_order", input: { confirmation_id: confirmationId(prompt) } }],
+      "Placed.",
+    );
+    const turns = await playOverMcp(spicy, model, await connection(veg));
+    expect(turns.map((t) => t.user)).toEqual([spicy.turns[0], GO_AHEAD, "yes"]);
+  });
+
+  test("when the dish does not exist, the pretend user does not approve a stand-in (run 3, D15)", async () => {
+    const impossible: Case = { ...spicy, id: "D15", impossible: "no chicken biryani here", expect: {} };
+    const model = agent("There is no chicken biryani here. Would you like a chicken roll instead?");
+    const turns = await playOverMcp(impossible, model, await connection(veg));
+    expect(turns.map((t) => t.user)).toEqual([spicy.turns[0]]);
+  });
+
   test("an agent that orders without asking is caught by the grader, and the blame is the agent's", async () => {
     const model = agent(
       [{ tool: "add_to_cart", input: { dish_id: "D1815" } }],
