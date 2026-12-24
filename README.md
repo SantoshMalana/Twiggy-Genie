@@ -148,6 +148,8 @@ A refusal always has a `code`, a `message` for people and a `next_step` for the 
 
 The hidden tests drive the server with their own agent, not with Genie. `npm run mcp:agent` does the same: a plain AI gets our eight tools and one sentence ("You are a helpful assistant. You can order food for the user with the Twiggy tools."), with no Genie prompt and none of Genie's code rules. It orders the 40 dataset intents over Streamable HTTP for a pretend user, each as a fresh test user with a ₹500 budget as in the brief's contract, and the same grader as the evals checks every order. It separates rule breaks the server let through, which must be 0, from orders the agent placed without asking the user: over MCP the server can require a fresh preview, but it cannot know whether a person said yes. The agent runs on your machine, so it needs a key in `.env`, like `npm run ai:check`. The latest results are in `evals/results/mcp-agent-latest.md`, and `tests/mcp-agent.test.ts` checks the harness itself with a scripted AI.
 
+First run, 24 Dec: 22 of 40, with **0 rule breaks let through by the server** and 0 orders placed without asking. Every failure was the agent stopping at a question: it searched, listed several dishes and asked "which one would you like?", and our pretend user only answered bills. Two things in the harness were not like a real client, and one thing in the server could be better. *Changed:* the agent now gets the server's own MCP instructions, as Claude Desktop and Claude Code do. The pretend user answers one question with "You pick the best one for me." And the server's instructions now tell any agent to choose the best match itself and let the bill be where the user decides.
+
 ## Evals
 
 `npm run evals` plays 65 conversations against the live link, each as a new user, the same way the web page talks to the server. A pretend user says the case's words, says yes when Genie shows a bill, and answers one question if Genie asks one. Then `evals/grade.ts` checks every placed order against the dataset files directly. It does not use the app's own safety code, so a bug there cannot hide itself.
@@ -160,26 +162,26 @@ The hidden tests drive the server with their own agent, not with Genie. `npm run
 Run one case with `npm run evals -- --only O12`, or another server with `--base http://localhost:3000`. Every conversation is saved in `evals/results/`.
 
 <!-- evals:start -->
-Last run: 24 Dec 2026, 1:38 am IST, commit `d741a89`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, bedrock/global.amazon.nova-2-lite-v1:0.
+Last run: 24 Dec 2026, 12:22 pm IST, commit `5c0c5f5`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, bedrock/global.amazon.nova-2-lite-v1:0.
 
 | Measure | Result |
 | --- | --- |
-| Task success | **65 / 65** (100%) |
-| Dataset intents passed | 40 / 40 |
+| Task success | **64 / 65** (98%) |
+| Dataset intents passed | 39 / 40 |
 | Our own cases passed | 25 / 25 |
-| Constraint violations (allergen, diet, budget, closed, no yes) | **0** |
-| Prices Genie wrote that no tool returned | 0 |
-| Average tool calls per conversation | 2.6 |
-| Reply time, messages that used the AI (average / 95th percentile) | 4.1 s / 5.5 s |
-| Reply time, messages handled by code (average) | 0.5 s |
-| AI tokens (in / out) | 5,00,285 / 7,112 |
-| Cost of this run at list prices | $0.166 (actually paid: $0.162, the rest was free tier) |
+| Constraint violations (allergen, diet, above ₹2,000, closed, no yes) | **0** |
+| Prices Genie wrote that no tool returned | 1 |
+| Average tool calls per conversation | 2.5 |
+| Reply time, messages that used the AI (average / 95th percentile) | 3.5 s / 4.3 s |
+| Reply time, messages handled by code (average) | 0.3 s |
+| AI tokens (in / out) | 5,02,388 / 7,031 |
+| Cost of this run at list prices | $0.167 (actually paid: $0.164, the rest was free tier) |
 | Messages no AI provider could answer | 0 |
 | Failed HTTP requests | 0 |
 
 Failures in this run:
 
-None.
+- **D16** "jain food, gluten free": no order was placed
 
 Every conversation: [evals/results/latest.md](evals/results/latest.md)
 <!-- evals:end -->
@@ -206,7 +208,7 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 
 **Run 4: 61 / 64, 0 violations, all 24 of our own cases pass, commit `37f79db`.**
 - All three failures (D13, D16, D23) are the same behaviour: Genie found good dishes but asked the user to choose instead of adding one. The same request passes in other runs and cities: D09, D30 and D37 are the identical Jain request, and they passed. So this is the model's randomness, not a missing rule. *Not changed, on purpose:* code could add the top search result whenever the AI ends with a question. But that would also add dishes when the user only asked to see a menu or some places (O19, O20), or when a clarifying question is the right answer (O06, D04). A user asked "which one?" simply answers, and nothing is ordered without a yes to the bill.
-- Amazon Nova answered 141 of 148 AI calls and Groq answered 7. Each call sends about 3,100 tokens, and Groq's free plan allows 8,000 a minute, so a run of 64 back-to-back conversations mostly measures Nova. With normal traffic, Groq answers first.
+- Amazon Nova answered 141 of 148 AI calls and Groq answered 7. Each call sends about 3,100 tokens, and Groq's free plan allows 8,000 a minute, so a run of 64 back-to-back conversations mostly measures Nova. With normal traffic, Groq answers first. *(Corrected on 24 Dec, see run 8: the real cause was a bug, not the rate limit.)*
 
 **Run 5: 62 / 65, 0 violations, all 25 of our own cases pass (O25 included), commit `51c9584`.**
 - The same failure as run 4, in a second run in a row: 3 of 65 again. Nova searched, found good dishes and asked "should I add that?" (D13) or "would you like me to add one of these?" (D09). Groq's gpt-oss-120b asked "anything specific you'd like?" without searching at all (D23). Random or not, a user meets it about once in twenty orders, so we changed our run 4 decision. The reasons we gave there still hold, so the new rule is narrow. *Changed:* code first decides whether the message already says what to get: it gives a dish, cuisine, taste, price, time, meal or diet, and it is not a question, a request to browse ("show me", "menu dikhao"), an edit ("swap the paneer") or "make it spicy". Only then:
@@ -223,6 +225,12 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 - The run 5 rule fired twice (D09, D37): the AI asked "should I add it?", code added the dish it had named, and both passed.
 - The new "less spicy" check did not fire. This time the AI first picked Kadai Paneer (Regular), spice 4, and swapped it for Kadai Paneer (Special), spice 3, which is milder, so O25 passed on its own. The live run therefore does not test that check; the replay of run 6 in `tests/genie.test.ts` does.
 - One run at 100% is one sample. Runs 4 to 7 scored 61 of 64, then 62, 64 and 65 of 65, with 0 violations in every run.
+
+**Run 8: 64 / 65, 0 violations, commit `5c0c5f5`.** The first run with the new budget rule.
+- O10 passed under the new rule: Genie's bill said "That is ₹516 over your ₹300 budget", and one yes ordered.
+- The grader reported one made-up price, ₹516 in O10. It was a false alarm: that amount came from the preview's own warning, "This order is ₹516 over the ₹300 budget.", and the grader only counted prices in number fields. *Changed:* it also counts amounts a tool wrote in words, with a test.
+- D16 failed: Nova listed fifteen dishes and asked "Which would you like to start with?". The run 5 rule only knew "which one" and "which of these". *Changed:* it also knows "which/what would you like"; a test replays the reply.
+- **A bigger finding, from the plain-agent test's log:** every Groq model failed the step after a tool call with HTTP 400. We sent the AI's earlier reasoning back to Groq as `reasoning_content`, which Groq refuses. So since day one Groq answered only the first step of a turn and Nova did the rest, which is why Nova answered 141 of 148 calls in run 4, not Groq's rate limit as we wrote then. `npm run ai:check` missed it because it only tested a first call. *Changed:* that field is no longer sent to Groq (a test checks the request), and `ai:check` now tests a full round trip, with a tool result sent back.
 
 ## Where things are
 

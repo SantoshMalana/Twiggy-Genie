@@ -157,7 +157,7 @@ flowchart TD
 
 - **The database cart is the memory.** Genie reads the live cart at the start of every turn, plus the last 12 messages, so long chats and page reloads cannot confuse it.
 - **One agent loop**, up to 8 tool steps per message. Several agents would add delay, cost, and more places to lose an allergy.
-- **Providers are a chain** (`src/agent/models.ts`, order in `src/settings.ts`): Gemini 3.5 Flash-Lite, three Groq models, Amazon Nova 2 Lite on Bedrock, OpenRouter, OpenAI. A provider without a key is skipped. Each call must start answering within 20 seconds. A provider that says "too many requests" rests for 1 minute; one that breaks rests for 3. The switch happens only between steps and never repeats a finished tool call, so the cart cannot change twice.
+- **Providers are a chain** (`src/agent/models.ts`, order in `src/settings.ts`): Gemini 3.5 Flash-Lite, three Groq models, Amazon Nova 2 Lite on Bedrock, OpenRouter, OpenAI. A provider without a key is skipped. Each call must start answering within 20 seconds. A provider that says "too many requests" rests for 1 minute; one that breaks rests for 3. The switch happens only between steps and never repeats a finished tool call, so the cart cannot change twice. Each OpenAI-style provider gets the request changes it needs (`adjustBody`): OpenAI gets reasoning turned off, and Groq is not sent the AI's earlier reasoning, which it refuses with HTTP 400 on the step after a tool call. Until 24 Dec that refusal sent nearly every call to Nova; `npm run ai:check` now tests a full round trip so it cannot hide again.
 - **Limits protect the AI budget:** 40 AI messages per user per day, and 1,500 across everyone. Anyone can create users through the test-token endpoint, so the second cap is what really protects the budget. Messages handled by code are always answered.
 - **The page shows its work.** Replies stream, each tool call appears as a readable line ("Searched menus and found 28 dishes: paneer, up to ₹300"), and the line under each reply says who answered and how long it took ("Groq gpt-oss-120b, 2.1 s" or "Handled by code, no AI, 0.3 s").
 
@@ -256,7 +256,7 @@ The host taps "Order with friends" on their bill and shares a link (`/g/<code>`)
 
 `npm run mcp:agent` checks the MCP server the way the hidden tests will: a plain AI with only our eight tools and one sentence of instructions, no Genie prompt and no Genie code rules, orders the dataset intents for the same pretend user, and the same grader checks the orders. It counts rule breaks the server let through apart from orders the agent placed without asking, because over MCP the server can demand a fresh preview but cannot know whether a person said yes.
 
-The 304 tests in `tests/` need no AI and run on every push in GitHub Actions, including the ones that send requests at the same moment to a real Postgres.
+The 308 tests in `tests/` need no AI and run on every push in GitHub Actions, including the ones that send requests at the same moment to a real Postgres.
 
 ## Running it until 31 January
 
@@ -264,7 +264,7 @@ The 304 tests in `tests/` need no AI and run on every push in GitHub Actions, in
 | --- | --- | --- |
 | App | Vercel Hobby, region `sin1` (Singapore) | Closest region to India |
 | Database | Neon Postgres, free plan | Real transactions. It sleeps after 5 idle minutes, so the first request after a gap is slower |
-| AI | Groq free tier first, then Amazon Nova on Bedrock | Groq's free plan allows 8,000 tokens a minute and one call sends about 3,100, so Nova answers most calls under load. A run of the 65 evals costs about $0.15 |
+| AI | Groq free tier first, then Amazon Nova on Bedrock, then OpenAI | Groq's free plan allows 8,000 tokens a minute and one call sends about 3,100, so Nova answers some calls under load. A run of the 65 evals costs about $0.15 |
 
 Every number we chose ourselves (speeds, timeouts, limits, model names) lives in `src/settings.ts`. One log line per tool call and AI call records the result code, time and tokens.
 
