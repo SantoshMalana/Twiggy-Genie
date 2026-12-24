@@ -7,7 +7,7 @@ import { Icon } from "./icons";
 import { OrderCard } from "./order-card";
 import { dishPhoto, Photo } from "./photos";
 
-const DIET_NAMES = { veg: "vegetarian", jain: "Jain", eggetarian: "vegetarian with eggs", nonveg: "" };
+const DIET_NAMES = { veg: "Vegetarian", jain: "Jain", eggetarian: "Vegetarian with eggs", nonveg: "" };
 
 /**
  * The live cart, drawn as a restaurant bill. On phones it is a bar that opens into the full bill.
@@ -34,12 +34,21 @@ export function Bill({
   const [open, setOpen] = useState(false);
   const changed = useChangedLines(cart);
   const { diet, allergens } = cart?.limits_in_force ?? { diet: "nonveg" as const, allergens: [] };
-  const checks = [DIET_NAMES[diet], ...allergens.map((name) => `no ${name.replace("_", " ")}`)].filter(Boolean);
+  const checks = [DIET_NAMES[diet], ...allergens.map((name) => `No ${name.replace("_", " ")}`)].filter(Boolean);
+
+  // On phones the open bill covers half the screen, so Escape or a tap outside closes it.
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [open]);
   const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
   const share = cart?.budget ? cart.total / cart.budget : 0;
 
   return (
     <aside className={`bill ${open ? "open" : ""} ${count ? "" : "empty"}`} aria-label="Your cart">
+      {open && <div className="bill-backdrop" aria-hidden="true" onClick={() => setOpen(false)} />}
       {count > 0 && (
         <button className="bill-bar" onClick={() => setOpen(!open)} aria-expanded={open}>
           <Icon name="cart" size={18} />
@@ -58,7 +67,7 @@ export function Bill({
         ) : (
           <header>
             <p className="kicker">Your bill</p>
-            <h2>{cart?.restaurant?.name ?? "Nothing here yet"}</h2>
+            <h2>{cart?.restaurant?.name ?? "Your cart is empty"}</h2>
           </header>
         )}
         {!count ? (
@@ -76,6 +85,7 @@ export function Bill({
                     <button aria-label={`One more ${item.name}`} disabled={busy || item.quantity >= 20} onClick={() => onQuantity(item.dish_id, item.quantity + 1)}>+</button>
                   </span>
                   <span className="amount">{rupees(item.line_total)}</span>
+                  {item.quantity > 1 && <span className="each">{rupees(item.unit_price)} each</span>}
                 </li>
               ))}
             </ul>
@@ -87,7 +97,7 @@ export function Bill({
                 </div>
                 <p>
                   {share > 1
-                    ? `${rupees(cart!.total - cart!.budget)} over your ${rupees(cart!.budget)} budget. Genie will ask you twice.`
+                    ? `${rupees(cart!.total - cart!.budget)} over your ${rupees(cart!.budget)} budget`
                     : `${rupees(cart!.budget - cart!.total)} left of your ${rupees(cart!.budget)} budget`}
                 </p>
               </div>
@@ -107,7 +117,12 @@ export function Bill({
           </>
         )}
         {checks.length > 0 && (
-          <p className="checks"><Icon name="check" size={14} /> Every dish is checked by code: {checks.join(", ")}.</p>
+          <div className="limits">
+            <p className="kicker">Checked on every dish</p>
+            <ul aria-label="Checked on every dish">
+              {checks.map((check) => <li key={check}><Icon name="check" size={13} /> {check}</li>)}
+            </ul>
+          </div>
         )}
       </div>
     </aside>

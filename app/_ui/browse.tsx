@@ -43,6 +43,12 @@ export function Browse({
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState("");
   const [menus, setMenus] = useState<Record<string, Menu>>({});
+  // Only cuisines this user can order from in their city. Until it loads, all are shown.
+  const [nearby, setNearby] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    api<{ cuisines: string[] }>("/api/cuisines").then((answer) => setNearby(answer.cuisines), () => setNearby(null));
+  }, []);
 
   useEffect(() => {
     let current = true;
@@ -122,7 +128,7 @@ export function Browse({
       </div>
 
       <div className="cuisines" role="group" aria-label="Cuisine">
-        {CUISINES.map((name) => (
+        {CUISINES.filter((name) => !nearby || nearby.includes(name) || name === cuisine).map((name) => (
           <button key={name} aria-pressed={cuisine === name} onClick={() => setCuisine(cuisine === name ? null : name)}>
             <Photo src={cuisinePhoto(name)} label={name} />
             <span>{name}</span>
@@ -148,7 +154,14 @@ export function Browse({
 
       {empty && (
         <div className="nothing">
-          <p>{empty.message}</p>
+          <h3>{query.trim() ? `Nothing found for “${query.trim()}”` : "Nothing fits all of these"}</h3>
+          <p className="quiet">{emptyReason(empty)}</p>
+          <div className="nothing-actions">
+            {query.trim() && <button className="plain" onClick={() => setQuery("")}>Clear the search</button>}
+            {(filters.size > 0 || cuisine) && (
+              <button className="plain" onClick={() => { setFilters(new Set()); setCuisine(null); }}>Clear the filters</button>
+            )}
+          </div>
           {empty.closest.length > 0 && (
             <>
               <p className="quiet">The closest dishes that are safe for you:</p>
@@ -166,14 +179,18 @@ export function Browse({
         {found?.restaurants.map((place) => {
           const menu = menus[place.restaurant_id];
           const hidden = menu ? Object.values(menu.hidden_by_food_limits).reduce((a, b) => a + b, 0) : 0;
+          const shown = menu ? inOrder(menu.dishes, sort) : place.dishes;
+          // The fastest of the dishes on screen, so the header never promises a time no card shows.
+          const times = shown.map((dish) => dish.eta_minutes).filter((eta): eta is number => eta !== undefined);
+          const fastest = times.length ? Math.min(...times) : place.fastest_eta_minutes;
           return (
-            <section key={place.restaurant_id} className="place">
+            <section key={place.restaurant_id} className={menu ? "place open" : "place"}>
               <header>
                 <Photo src={cuisinePhoto(place.cuisine)} label={place.cuisine} className="thumb" />
                 <div>
                   <h3>{place.name}</h3>
                   <p className="quiet">
-                    {place.cuisine} <span className="rating"><Icon name="star" size={13} /> {place.rating.toFixed(1)}</span> from {place.fastest_eta_minutes} min
+                    {place.cuisine} <span className="rating"><Icon name="star" size={13} /> {place.rating.toFixed(1)}</span> from {fastest} min
                   </p>
                 </div>
                 <button className="link" onClick={() => openMenu(place.restaurant_id)}>
@@ -181,7 +198,7 @@ export function Browse({
                 </button>
               </header>
               <div className="grid">
-                {(menu ? menu.dishes : place.dishes).map((dish) => (
+                {shown.map((dish) => (
                   <DishCard key={dish.dish_id} dish={dish} cuisine={place.cuisine} inCart={inCart(dish.dish_id)} busy={busy} onQuantity={onQuantity} />
                 ))}
               </div>
@@ -192,4 +209,26 @@ export function Browse({
       </div>
     </section>
   );
+}
+
+/** The full menu in the order the user picked, so it is never a random list. */
+function inOrder(dishes: CardDish[], sort: "rating" | "eta" | "price"): CardDish[] {
+  const by = {
+    rating: (a: CardDish, b: CardDish) => b.rating - a.rating,
+    eta: (a: CardDish, b: CardDish) => (a.eta_minutes ?? 0) - (b.eta_minutes ?? 0),
+    price: (a: CardDish, b: CardDish) => a.price - b.price,
+  }[sort];
+  return [...dishes].sort((a, b) => by(a, b) || a.name.localeCompare(b.name));
+}
+
+/** The server's reason, in words for the user rather than for an AI. */
+function emptyReason(empty: NonNullable<Found["why_empty"]>): string {
+  switch (empty.reason) {
+    case "BLOCKED_BY_FOOD_LIMITS":
+      return "Everything that matches has something your diet or allergies rule out.";
+    case "FILTERS_TOO_STRICT":
+      return "Some dishes come close but miss one filter.";
+    default:
+      return empty.message;
+  }
 }

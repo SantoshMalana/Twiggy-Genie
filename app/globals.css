@@ -129,7 +129,8 @@ ul, ol { list-style: none; padding: 0; }
 .more { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; position: relative; }
 .plug { display: flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.75rem; border: 1px solid #3c8a5f; border-radius: 0.5rem; white-space: nowrap; }
 .plug:hover, .menu-button:hover { background: var(--leaf-light); }
-.menu-button { width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: 0.5rem; }
+.menu-button { width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: 0.5rem; color: #fff; }
+.menu-button .icon { stroke-width: 3.2; }
 .menu {
   position: absolute; right: 0; top: calc(100% + 0.4rem); background: var(--paper); color: var(--ink); border-radius: 0.6rem;
   box-shadow: 0 10px 30px rgb(16 41 27 / 0.2); padding: 0.35rem; display: grid; min-width: 15rem;
@@ -200,8 +201,9 @@ ul, ol { list-style: none; padding: 0; }
 .round.on { background: var(--leaf); color: #fff; border-color: var(--leaf); }
 .round.listening { background: var(--chilli); color: #fff; border-color: var(--chilli); animation: listen 1.2s infinite; }
 @keyframes listen { 0% { box-shadow: 0 0 0 0 rgb(169 35 20 / 0.45); } 100% { box-shadow: 0 0 0 12px rgb(169 35 20 / 0); } }
-.language { font-size: 0.8rem; color: var(--quiet); padding: 0.2rem 0.3rem; border-radius: 0.3rem; }
-.language:hover { background: var(--paper); }
+/* Which language the mic listens for. A pill, so it reads as a switch and not a stray label. */
+.language { font-size: 0.8rem; font-weight: 600; color: var(--leaf); padding: 0.15rem 0.5rem; min-height: 1.9rem; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); }
+.language:hover { border-color: var(--leaf-light); }
 .listening-label, .voice-problem { position: absolute; bottom: calc(100% + 0.3rem); left: clamp(1rem, 3vw, 2.25rem); background: var(--ink); color: #fff; padding: 0.25rem 0.75rem; border-radius: 999px; font-size: 0.88rem; }
 .voice-problem { background: var(--chilli); }
 
@@ -236,8 +238,9 @@ pre { font: 0.82rem/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap
 /* Touch screens swipe, so the arrows would only cover the photos. */
 @media (hover: none) { .carousel-arrow { display: none; } }
 .dish-card { background: var(--paper); border-radius: 0.9rem; overflow: hidden; display: grid; grid-template-rows: auto 1fr; height: 100%; border: 1px solid #dde8dd; }
-.dish-card .photo { width: 100%; aspect-ratio: 4 / 3; height: auto; object-fit: cover; display: block; }
-.dish-body { padding: 0.6rem 0.75rem 0.7rem; display: grid; gap: 0.25rem; align-content: start; }
+.dish-card .photo { width: 100%; aspect-ratio: 3 / 2; height: auto; object-fit: cover; display: block; }
+/* A column, so the price and Add sit on the same line in every card of a row, however long the name. */
+.dish-body { padding: 0.6rem 0.75rem 0.7rem; display: flex; flex-direction: column; gap: 0.25rem; }
 .dish-body h4 { font: 600 1rem/1.25 var(--text); display: flex; gap: 0.4rem; align-items: flex-start; }
 .dish-body h4 .mark { margin-top: 0.2rem; }
 .from { font-size: 0.88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -247,14 +250,14 @@ pre { font: 0.82rem/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap
 .rating { display: inline-flex; gap: 0.15rem; align-items: center; color: var(--ink); font-weight: 600; }
 .rating .icon { color: #d99a00; fill: #f7b801; }
 .misses { font-size: 0.85rem; color: #8a5a00; background: #fff4d1; padding: 0.1rem 0.45rem; border-radius: 0.3rem; justify-self: start; }
-.dish-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 0.35rem; }
+.dish-foot { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 0.35rem; }
 /* A soft leaf tint shows while a photo is still loading, so a slot never looks empty. */
 img.photo { background: #dbe8d9; }
 .photo-missing {
   display: grid; place-items: center; background: linear-gradient(135deg, #d6e8d4, #b9d6bb); color: var(--leaf);
   font: 700 1.6rem var(--display);
 }
-.dish-card .photo.photo-missing { aspect-ratio: 4 / 3; display: grid; font-size: 2.4rem; }
+.dish-card .photo.photo-missing { aspect-ratio: 3 / 2; display: grid; font-size: 2.4rem; }
 .thumb { width: 2.6rem; height: 2.6rem; border-radius: 0.5rem; object-fit: cover; flex: none; font-size: 1rem; }
 
 /* Browse */
@@ -284,7 +287,11 @@ img.photo { background: #dbe8d9; }
 .filter-chips .chip { min-height: 2.3rem; padding: 0.35rem 0.9rem; }
 .chip[aria-pressed="true"] { background: var(--leaf); color: #fff; border-color: var(--leaf); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 0.85rem; }
-.results { display: grid; gap: 1.75rem; transition: opacity 0.2s; }
+/* Restaurants sit side by side when there is room, so wide screens are not half empty.
+   An open full menu takes the whole width. */
+.results { display: grid; gap: 1.75rem 2rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 36rem), 1fr)); align-items: start; transition: opacity 0.2s; }
+.place.open { grid-column: 1 / -1; }
+@media (min-width: 56.01rem) { .place:not(.open) .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .results.loading { opacity: 0.55; }
 .place { display: grid; gap: 0.75rem; }
 .place header { display: flex; align-items: center; gap: 0.75rem; }
@@ -293,7 +300,11 @@ img.photo { background: #dbe8d9; }
 .place h3 { font-size: 1.25rem; }
 .place header .quiet { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; font-size: 0.92rem; }
 .hidden-note { font-size: 0.88rem; }
-.nothing { display: grid; gap: 0.75rem; }
+.nothing { display: grid; gap: 0.6rem; justify-items: start; background: var(--paper); border-radius: 0.9rem; padding: 1.1rem 1.25rem; }
+.nothing h3 { font-size: 1.2rem; }
+.nothing-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.nothing-actions:empty { display: none; }
+.nothing .grid { width: 100%; }
 .skeleton { height: 17rem; border-radius: 0.9rem; background: linear-gradient(90deg, #eef4ec 25%, #f8fbf7 50%, #eef4ec 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite linear; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
@@ -309,11 +320,12 @@ img.photo { background: #dbe8d9; }
 .bill-body { background: var(--paper); padding: 1.3rem 1.3rem 2rem; display: grid; gap: 0.85rem; overflow-y: auto; }
 .kicker { font-size: 0.85rem; color: var(--quiet); font-weight: 600; }
 .bill h2 { font-size: 1.35rem; }
-.bill-lines li { display: grid; grid-template: "thumb name amount" auto "thumb stepper ." auto / auto minmax(0, 1fr) auto; gap: 0.25rem 0.75rem; padding: 0.6rem 0; border-top: 1px dashed var(--line); align-items: center; border-radius: 0.4rem; }
+.bill-lines li { display: grid; grid-template: "thumb name amount" auto "thumb stepper each" auto / auto minmax(0, 1fr) auto; gap: 0.25rem 0.75rem; padding: 0.6rem 0; border-top: 1px dashed var(--line); align-items: center; border-radius: 0.4rem; }
 .bill-lines li .thumb { grid-area: thumb; }
 .bill .name { grid-area: name; }
 .bill-lines li .amount { grid-area: amount; }
 .bill-lines li .stepper { grid-area: stepper; }
+.bill-lines li .each { grid-area: each; font-size: 0.82rem; color: var(--quiet); text-align: right; white-space: nowrap; }
 .bill-lines li.flash { animation: flash 1.2s ease-out; }
 @keyframes flash { 0% { background: #fff1b8; } 100% { background: transparent; } }
 .total { display: flex; justify-content: space-between; font: 700 1.45rem/1.2 var(--display); border-top: 2px solid var(--ink); padding-top: 0.55rem; font-variant-numeric: tabular-nums; }
@@ -323,8 +335,10 @@ img.photo { background: #dbe8d9; }
 .budget.near .meter i { background: var(--turmeric); }
 .budget.over .meter i { background: var(--chilli); }
 .budget.over p { color: var(--chilli); }
-.checks { font-size: 0.9rem; color: var(--quiet); display: flex; gap: 0.35rem; align-items: baseline; }
-.checks .icon { color: var(--leaf-light); flex: none; position: relative; top: 2px; }
+.limits { display: grid; gap: 0.35rem; border-top: 1px dashed var(--line); padding-top: 0.7rem; }
+.limits ul { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.limits li { display: inline-flex; align-items: center; gap: 0.25rem; background: #e9f4ea; color: #155c35; padding: 0.1rem 0.55rem; border-radius: 999px; font-size: 0.85rem; }
+.bill-backdrop { display: none; }
 
 .bill-card { background: var(--paper); padding: 1.1rem 1.2rem 1.6rem; width: min(100%, 30rem); display: grid; gap: 0.7rem; }
 .bill-card.old { opacity: 0.6; }
@@ -440,7 +454,8 @@ legend { font: 700 1.05rem var(--display); margin-bottom: 0.4rem; }
 code { font: 0.88em ui-monospace, Consolas, monospace; background: var(--table); padding: 0.05rem 0.3rem; border-radius: 0.25rem; }
 .address { width: 100%; }
 .address input { padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 0.5rem; }
-.config { background: var(--table); padding: 0.9rem; border-radius: 0.5rem; width: 100%; max-height: 40vh; overflow: auto; }
+/* Config is copied, not read as prose: lines stay whole and the box scrolls sideways. */
+.config { background: var(--table); padding: 0.9rem; border-radius: 0.5rem; width: 100%; max-height: 40vh; overflow: auto; white-space: pre; overflow-wrap: normal; }
 
 /* ---------- Phones ---------- */
 
@@ -512,6 +527,9 @@ code { font: 0.88em ui-monospace, Consolas, monospace; background: var(--table);
   .more { margin-left: 0; }
   .bill { margin: 0; max-height: none; border-top: 1px solid var(--line); background: var(--paper); }
   .bill.empty { display: none; }
+  .bill.open { position: relative; z-index: 8; }
+  .bill-backdrop { display: block; position: fixed; inset: 0; background: rgb(16 41 27 / 0.4); }
+  .bill.open .bill-bar, .bill.open .bill-body { position: relative; }
   .bill-bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1rem; width: 100%; background: var(--leaf); color: #fff; }
   .bill-bar .toggle { margin-left: auto; font-weight: 600; color: var(--turmeric); }
   .bill-body { display: none; mask: none; max-height: 62svh; padding: 1rem 1rem 1.25rem; }
@@ -519,6 +537,12 @@ code { font: 0.88em ui-monospace, Consolas, monospace; background: var(--table);
   .message.assistant { font-size: 1.02rem; }
   .carousel { grid-auto-columns: 11.5rem; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  /* A restaurant's top dishes swipe sideways: two cards and a peek of the third. */
+  .place:not(.open) .grid {
+    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 44%;
+    overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 0.2rem;
+  }
+  .place:not(.open) .grid > * { scroll-snap-align: start; }
   .cuisines { grid-auto-columns: 5.2rem; }
   .cuisines .photo { width: 4.4rem; height: 4.4rem; }
   .steps li { font-size: 0.75rem; }
