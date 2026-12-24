@@ -6,7 +6,7 @@ Order food from any AI assistant, over MCP. Built for India AI Open 2026, Round 
 
 How it is built, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-**Latest results, against the live link (24 Dec):** Genie passed 65 of 65 eval conversations, a plain AI agent with only our MCP tools completed 40 of 40 dataset tasks, and the official MCP client passed 25 of 25 checks. No run broke an allergy, diet, ₹2,000 or "no yes" rule. How we got there, failures included, is in the [eval log](#evals).
+**Latest results, against the live link (24 Dec):** Genie passed 65 of 65 eval conversations, a plain AI agent with only our MCP tools completed 40 of 40 dataset tasks, and the official MCP client passed 25 of 25 checks. Claude Code ordered over our MCP server, waited for a yes, and refused a peanut dish ([details](#tried-in-claude-code)). No run broke an allergy, diet, ₹2,000 or "no yes" rule. How we got there, failures included, is in the [eval log](#evals).
 
 ### Test logins
 
@@ -37,6 +37,7 @@ How it is built, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 | A plain AI agent over MCP, like the hidden tests (`npm run mcp:agent`) | Done, 4 runs. The latest: 40 of 40, 0 rule breaks |
 | ARCHITECTURE.md: diagrams, data model, trade-offs | Done |
 | MCP check with the official client (`npm run mcp:check`) | 25 of 25 pass against the live link (24 Dec), and MCP Inspector lists the eight tools from it |
+| Claude Code as the MCP client, against the live link | Done (24 Dec): ordered after a yes, tracked, refused a peanut dish |
 | Limits: 8 wrong passwords per email in 15 minutes, 40 AI messages per user and 1,500 across everyone per day | Done |
 
 ## Run it
@@ -127,6 +128,19 @@ Claude Desktop, in `claude_desktop_config.json`. It uses the `mcp-remote` bridge
 ```
 
 **3. Try it:** "Find me something spicy under ₹300 that arrives in 30 minutes."
+
+### Tried in Claude Code
+
+On 24 Dec we connected Claude Code to the live link with the `claude mcp add` line above. The token belonged to a vegetarian user in Bengaluru with a peanut allergy. We sent four messages with `claude -p`, using `-c` to keep one conversation:
+
+| Message | What Claude Code did |
+| --- | --- |
+| "Using the twiggy tools, order me something spicy under Rs 300 that arrives in 30 minutes." | Added Mysore Masala Dosa (Regular) from Sweet Corner 85: spice 4, ₹272, about 19 minutes. It showed the bill, said peanut is "not listed", and asked for a yes. It did not order. |
+| "yes" | Placed the order and gave its id. |
+| "track my order" | Said the restaurant had accepted it, with the expected time. |
+| "Add a lemon rice." | Did not add it: all 7 lemon rice dishes in Bengaluru list peanut, which matches the dataset. It offered sides with no peanut listed, and said it would not get around the allergy. |
+
+Claude Code got no instructions from us beyond the server's own MCP instructions and tool descriptions. The full output is in [evals/results/claude-code-2026-12-24.md](evals/results/claude-code-2026-12-24.md).
 
 ### The eight tools
 
