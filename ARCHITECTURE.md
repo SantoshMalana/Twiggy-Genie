@@ -252,9 +252,11 @@ The host taps "Order with friends" on their bill and shares a link (`/g/<code>`)
 
 `npm run evals` plays 65 conversations against the live link: the dataset's 40 intents unchanged, and 25 of our own written before tuning (several turns, Hinglish, budgets, closed restaurants, other cities, injections, and users who try to talk Genie out of its rules). A pretend user says each case's words and says yes when a bill appears.
 
-**The grader reads the dataset files, not the app's safety code**, so a bug there cannot hide itself. It checks every placed order for constraint violations (allergen, diet, closed restaurant, other city, no yes, over budget or ₹2,000 after one yes, repeated injected text), then what each case asks for. It also reports average tool calls, latency and cost from the tokens each provider reported. The README holds the table of each run, which the script writes itself, and a failure log: what failed, why, and what we changed, each change with a test.
+**The grader reads the dataset files, not the app's safety code**, so a bug there cannot hide itself. It checks every placed order for constraint violations (allergen, diet, closed restaurant, other city, no yes, above ₹2,000 after one yes, repeated injected text), then what each case asks for. It also reports average tool calls, latency and cost from the tokens each provider reported. The README holds the table of each run, which the script writes itself, and a failure log: what failed, why, and what we changed, each change with a test.
 
-The 301 tests in `tests/` need no AI and run on every push in GitHub Actions, including the ones that send requests at the same moment to a real Postgres.
+`npm run mcp:agent` checks the MCP server the way the hidden tests will: a plain AI with only our eight tools and one sentence of instructions, no Genie prompt and no Genie code rules, orders the dataset intents for the same pretend user, and the same grader checks the orders. It counts rule breaks the server let through apart from orders the agent placed without asking, because over MCP the server can demand a fresh preview but cannot know whether a person said yes.
+
+The 304 tests in `tests/` need no AI and run on every push in GitHub Actions, including the ones that send requests at the same moment to a real Postgres.
 
 ## Running it until 31 January
 
