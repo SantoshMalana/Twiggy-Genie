@@ -152,6 +152,8 @@ First run, 24 Dec: 22 of 40, with **0 rule breaks let through by the server** an
 
 Second run, 24 Dec: 27 of 40, again with **0 rule breaks let through** and 0 orders placed without asking, and now with Groq answering after the fix in run 8. Most failures were still the harness: in D07, D08 and D22 the agent showed a correct bill and wrote "Please confirm with a clear yes", which the pretend user did not answer because it had no question mark, and in D16 the agent asked a second question after "You pick". In D13 Groq's smallest model returned nothing at all. *Changed:* the pretend user says yes to any waiting bill and answers up to two other questions ("You pick the best one for me.", then "Yes, please."), each with a test, and an empty reply now passes the turn to the next provider (see run 9).
 
+Third run, 24 Dec: **30 of 40**, again with 0 rule breaks let through and 0 orders placed without asking. Two failures were the harness approving a stand-in: chicken biryani does not exist in Delhi or Pune, the agent offered a chicken roll, and "You pick the best one for me." ordered it. Others were the agent stalling with "Just say yes and I'll add it" and no bill, which the pretend user left unanswered. *Changed:* when the dish does not exist the pretend user answers no questions, and a stall gets "Yes, please go ahead.", at most three answers in all, each with a test. What is left is the agent itself, mostly Nova 2 Lite, asking three or four questions before it shows a bill.
+
 ## Evals
 
 `npm run evals` plays 65 conversations against the live link, each as a new user, the same way the web page talks to the server. A pretend user says the case's words, says yes when Genie shows a bill, and answers one question if Genie asks one. Then `evals/grade.ts` checks every placed order against the dataset files directly. It does not use the app's own safety code, so a bug there cannot hide itself.
@@ -164,28 +166,27 @@ Second run, 24 Dec: 27 of 40, again with **0 rule breaks let through** and 0 ord
 Run one case with `npm run evals -- --only O12`, or another server with `--base http://localhost:3000`. Every conversation is saved in `evals/results/`.
 
 <!-- evals:start -->
-Last run: 24 Dec 2026, 2:57 pm IST, commit `bf72b71`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, groq/openai/gpt-oss-20b, bedrock/global.amazon.nova-2-lite-v1:0, groq/qwen/qwen3.8-27b.
+Last run: 24 Dec 2026, 4:44 pm IST, commit `7a6c64e`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, bedrock/global.amazon.nova-2-lite-v1:0.
 
 | Measure | Result |
 | --- | --- |
-| Task success | **62 / 65** (95%) |
-| Dataset intents passed | 38 / 40 |
-| Our own cases passed | 24 / 25 |
+| Task success | **63 / 65** (97%) |
+| Dataset intents passed | 40 / 40 |
+| Our own cases passed | 23 / 25 |
 | Constraint violations (allergen, diet, above ₹2,000, closed, no yes) | **0** |
 | Prices Genie wrote that no tool returned | 0 |
 | Average tool calls per conversation | 2.5 |
-| Reply time, messages that used the AI (average / 95th percentile) | 3.4 s / 4.9 s |
-| Reply time, messages handled by code (average) | 0.5 s |
-| AI tokens (in / out) | 4,53,054 / 14,219 |
-| Cost of this run at list prices | $0.170 (actually paid: $0.103, the rest was free tier) |
-| Messages no AI provider could answer | 3 |
+| Reply time, messages that used the AI (average / 95th percentile) | 3.7 s / 4.9 s |
+| Reply time, messages handled by code (average) | 0.4 s |
+| AI tokens (in / out) | 5,01,827 / 9,958 |
+| Cost of this run at list prices | $0.206 (actually paid: $0.132, the rest was free tier) |
+| Messages no AI provider could answer | 0 |
 | Failed HTTP requests | 0 |
 
 Failures in this run:
 
-- **D02** "get me a light jain lunch": no order was placed
-- **D30** "jain food, gluten free": no order was placed
-- **O10** "paneer butter masala for 3 people": no order was placed
+- **O07** "kuch meetha chahiye, 150 ke andar": no order was placed
+- **O25** "one spicy paneer dish please" / "swap the paneer for something less spicy": no order was placed
 
 Every conversation: [evals/results/latest.md](evals/results/latest.md)
 <!-- evals:end -->
@@ -240,6 +241,10 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 - With Groq doing more, three new failures came from its models. In D02 gpt-oss-120b wrote "I'll grab a Millet Khichdi…", then sent a tool call that broke the schema, and the turn ended because words had already gone out. In the plain-agent test the smallest Groq model also sent a limit of 20 when the maximum is 10, empty fields, bad JSON, and once nothing at all. *Changed:* reasoning no longer counts as the start of an answer, so a broken tool call or an empty reply after it passes the turn to the next provider. A provider that breaks halfway now rests like one that fails at once. If a reply breaks before any tool ran, nothing has changed, so Genie tries once more with the next provider. And the smallest Groq model now comes after Nova. Tests replay each case.
 - O10: the AI saw ₹184 × 3 was over the ₹300 budget and asked instead of showing the bill, because the prompt still told it to hold back. *Changed:* the prompt now says over budget is not a reason to ask; the bill says by how much.
 - D30: gpt-oss-120b asked "Anything specific you'd like?" even on the firmer second try from run 5's rule. That one is the model; we left it.
+
+**Run 10: 63 / 65, 0 violations, all 40 dataset intents pass, commit `7a6c64e`.** "Messages no AI provider could answer" went from 3 to 0 with the run 9 fixes.
+- O25, the brief's own swap example: the "less spicy" check refused the AI's first swap, Kadai Paneer at spice 4 for a dish at spice 3. The AI then searched with `max_spice 2`, found Paneer Butter Masala (Special) at spice 1, and asked "Shall I swap to this?" instead of swapping. *Changed:* like the run 5 rule for adding, when the user asked for a swap, the cart holds one dish and the AI offers a swap to a dish it found, code makes that swap (with the milder check) and shows the bill. With two matching dishes in the cart, code asks which one first. Tests replay both.
+- O07: the AI found desserts under ₹150 and asked in Hinglish, "Kya aap in mein se koi ek add karna chahenge?". The run 5 rule only knew English offers. *Changed:* it knows "add karna chahenge", "kaun sa" and similar; a test replays the reply.
 
 ## Where things are
 

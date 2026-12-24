@@ -153,6 +153,7 @@ flowchart TD
 | "I want prawn curry" with a shellfish allergy | Explains the block and offers a safe dish | Code refuses, AI explains |
 | "jain food, gluten free", and the AI asks "should I add X?" | Adds the dish the AI named, shows the bill | Code (eval run 5) |
 | "jain food, gluten free", and the AI asks a question without searching | Drops the question, and the AI tries once more | Code (eval run 5) |
+| "swap the paneer for something less spicy", and the AI asks "shall I swap to this?" | With one dish in the cart, swaps it (milder checked) and shows the bill | Code (eval run 10) |
 | "show me dessert places" | Lists places and adds nothing | AI. Code never adds a dish for browsing |
 
 - **The database cart is the memory.** Genie reads the live cart at the start of every turn, plus the last 12 messages, so long chats and page reloads cannot confuse it.
@@ -256,7 +257,7 @@ The host taps "Order with friends" on their bill and shares a link (`/g/<code>`)
 
 `npm run mcp:agent` checks the MCP server the way the hidden tests will: a plain AI with only our eight tools and one sentence of instructions, no Genie prompt and no Genie code rules, orders the dataset intents for the same pretend user, and the same grader checks the orders. It counts rule breaks the server let through apart from orders the agent placed without asking, because over MCP the server can demand a fresh preview but cannot know whether a person said yes.
 
-The 313 tests in `tests/` need no AI and run on every push in GitHub Actions, including the ones that send requests at the same moment to a real Postgres.
+The 318 tests in `tests/` need no AI and run on every push in GitHub Actions, including the ones that send requests at the same moment to a real Postgres.
 
 ## Running it until 31 January
 
