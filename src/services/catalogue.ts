@@ -66,6 +66,17 @@ export async function searchRestaurants(ctx: Ctx, input: SearchInput) {
   return { restaurants: [], total_dishes: 0, why_empty: await explainEmpty(ctx, profile, limits, input) };
 }
 
+/**
+ * The cuisines this user can really order: open restaurants in their city with at
+ * least one dish that fits their diet and allergies. Browse shows only these, so a
+ * vegetarian in Bengaluru is never offered a cuisine that leads to an empty page.
+ */
+export async function cuisinesNearby(ctx: Ctx) {
+  const profile = await getProfile(ctx.db, ctx.userId);
+  const { matches } = await findDishes(ctx, profile, [profile, ...(await openCartLimits(ctx))], searchInput.parse({}));
+  return { city: profile.city, cuisines: [...new Set(matches.map((match) => match.restaurant.cuisine))].sort() };
+}
+
 /** The database applies the search filters, then the safety rules decide what may be shown. */
 async function findDishes(ctx: Ctx, profile: Profile, limits: FoodLimits[], input: SearchInput) {
   const where: (SQL | undefined)[] = [

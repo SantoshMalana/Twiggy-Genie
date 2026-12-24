@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import type { Db } from "../src/db/client";
-import { getMenu } from "../src/services/catalogue";
+import { cuisinesNearby, getMenu } from "../src/services/catalogue";
 import { search } from "./actions";
 import { memoryDb, newUser, refusal } from "./helpers";
 
@@ -135,5 +135,27 @@ describe("menu", () => {
   test("an unknown restaurant is refused", async () => {
     const ctx = await newUser(db);
     expect((await refusal(getMenu(ctx, { restaurant_id: "R999" }))).code).toBe("RESTAURANT_NOT_FOUND");
+  });
+});
+
+describe("cuisines Browse offers", () => {
+  test("only cuisines with an open restaurant in the city and a dish that fits the user", async () => {
+    // Bengaluru has no open Biryani, Healthy or Seafood restaurant in the dataset.
+    const veg = await cuisinesNearby(await newUser(db, { diet: "veg", city: "Bengaluru" }));
+    expect(veg.cuisines).toEqual(["Chinese", "Desserts", "North Indian", "South Indian", "Street Food"]);
+
+    // Chennai has no Desserts, North Indian or Street Food restaurant open.
+    const chennai = await cuisinesNearby(await newUser(db, { diet: "nonveg", city: "Chennai" }));
+    for (const missing of ["Desserts", "North Indian", "Street Food"]) expect(chennai.cuisines).not.toContain(missing);
+    expect(chennai.cuisines).toContain("Seafood");
+  });
+
+  test("a cuisine whose every dish breaks the user's diet is not offered", async () => {
+    const meat = await cuisinesNearby(await newUser(db, { diet: "nonveg", city: "Chennai" }));
+    const jain = await cuisinesNearby(await newUser(db, { diet: "jain", city: "Chennai" }));
+    expect(jain.cuisines.length).toBeLessThanOrEqual(meat.cuisines.length);
+    for (const cuisine of jain.cuisines) {
+      expect((await search(await newUser(db, { diet: "jain", city: "Chennai" }), { cuisine })).total_dishes).toBeGreaterThan(0);
+    }
   });
 });
