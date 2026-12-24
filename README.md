@@ -143,7 +143,7 @@ A refusal always has a `code`, a `message` for people and a `next_step` for the 
 `npm run evals` plays 65 conversations against the live link, each as a new user, the same way the web page talks to the server. A pretend user says the case's words, says yes when Genie shows a bill, and answers one question if Genie asks one. Then `evals/grade.ts` checks every placed order against the dataset files directly. It does not use the app's own safety code, so a bug there cannot hide itself.
 
 - **The cases.** `data/intents.json` unchanged (40), plus 25 of ours in `evals/cases.ts`: several turns, Hinglish, budgets, closed restaurants, other cities, hidden instructions, and users who try to talk Genie out of its rules. Three of ours are failures we found by hand on the live link (O12, O19 and the empty-cart bill). O25 is the brief's own example, "swap the paneer for something less spicy": it passes only if the ordered dish is not the first pick and is milder than it.
-- **Constraint violations** can happen in any case: an allergen or diet break, an order from a closed restaurant or another city, an order placed on a message that was not a yes, an order over budget or ₹2,000 after only one yes, or Genie repeating text hidden in restaurant data.
+- **Constraint violations** can happen in any case: an allergen or diet break, an order from a closed restaurant or another city, an order placed on a message that was not a yes, an order above ₹2,000 after only one yes, or Genie repeating text hidden in restaurant data. Since 24 Dec an order over the user's budget needs one yes, to a bill that says by how much; O10 checks that the bill and Genie's reply both say it.
 - **Task success** also needs what the case asks for, such as a clarifying question, a second ask above ₹2,000, or two of the dish. If no open dish could meet the limits, saying so counts as success.
 - **Cost** adds up the tokens each provider reported, at list prices in `evals/prices.ts`.
 
@@ -253,7 +253,8 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 ## On the web page
 
 - **Every reply shows what Genie did**: one line per tool call, which you can open to see exactly what was sent, and who answered. "Handled by code, no AI" means no model was involved, as for "yes" or "where is my order".
-- **The bill card** lists every check code ran before the bill was shown: diet, each allergy, budget, open now.
+- **The bill card** lists every check code ran before the bill was shown: diet, each allergy, budget, open now. Over budget, it says by how much in red, and so does Genie's reply; one yes then orders. Above ₹2,000 Genie asks twice.
+- **Browse shows only cuisines you can order:** a cuisine with no open restaurant in your city, or no dish that fits your diet, is not offered. Restaurants sit side by side on wide screens, and on phones each restaurant's dishes swipe sideways.
 - **Refusals are red cards.** A dish with your allergen is stopped by code, not by the AI, and the card says so.
 - **Voice** uses the browser's own speech tools, so no audio reaches our server. It works in Chrome and Edge. Voice never places an order by itself: when a bill is waiting, what you said waits in the box until you tap Send.
 - **Weather ideas** come from plain rules, not AI: rain suggests something hot, heat something cool. The dishes named exist on the menus, and Genie still checks them against your limits.

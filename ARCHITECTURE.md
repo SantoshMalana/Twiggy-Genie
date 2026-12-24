@@ -63,7 +63,8 @@ One pure function, `checkDish(dish, ...limits)` in `src/domain/rules.ts`, decide
 | Dish lists the user's allergen | Refuse. Everyday and Hindi words are mapped to the dataset's seven names: groundnut and moongphali are peanut, milk and doodh are dairy, anda is egg, "nuts" is peanut and tree nut | `ALLERGEN_BLOCKED` |
 | An allergen the dataset does not track, such as fish | Refuse dishes whose name shows it, and warn that the others cannot be verified | `ALLERGEN_UNVERIFIED` |
 | Diet | Veg: no meat or egg. Eggetarian: veg plus egg. Jain: vegetarian and marked Jain-friendly | `DIET_BLOCKED` |
-| Total above the budget, or above ₹2,000 | Not placed until a second yes | `SECOND_YES_NEEDED` |
+| Total above ₹2,000 | Not placed until a second yes | `SECOND_YES_NEEDED` |
+| Total above the user's budget | The bill says by how much, and the yes to that bill orders | a warning in `preview_order` |
 | Restaurant closed (`is_open: false`) | Refused at add, preview and place | `RESTAURANT_CLOSED` |
 | Restaurant in another city | Menu shown, cart refused | `OUT_OF_AREA` |
 | "Swap it for something less spicy" | The new dish must have a lower spice level. Genie sets this from the user's words | `NOT_MILDER` |
@@ -98,7 +99,7 @@ sequenceDiagram
   C->>S: place_order(confirmation_id)
   S->>DB: lock the confirmation and the cart
   S->>S: same user? not used? not expired?<br/>cart fingerprint unchanged? every check again
-  alt total above budget or ₹2,000, no second code yet
+  alt total above ₹2,000, no second code yet
     S->>DB: create a second code now
     S-->>C: SECOND_YES_NEEDED with second_code
     Note over C: the user is asked again
@@ -238,7 +239,7 @@ The host taps "Order with friends" on their bill and shares a link (`/g/<code>`)
 
 - **A pick must suit the friend and the host.** It ends up in the host's cart and the host's delivery bag, so both people's diet and allergies are checked in code (`src/services/groups.ts`). Friends only see dishes that pass both.
 - **Picks wait in the group** until the host presses "Add picks to my cart". Then each one goes through `addToCart`, the same function and checks as a dish the host added, and the friend's own limits are checked again in case they changed. A refused pick is reported by name.
-- **Then the normal flow:** the host sees the bill and says yes, and any total above the budget or ₹2,000 is asked about twice. The group belongs to the host's cart, so the order it ends in is simply that cart's order. Everyone with the link can follow it, and sees their own share of the bill.
+- **Then the normal flow:** the host sees the bill and says yes. A total over the budget is said on the bill, and above ₹2,000 is asked about twice. The group belongs to the host's cart, so the order it ends in is simply that cart's order. Everyone with the link can follow it, and sees their own share of the bill.
 - Someone with the link who has not joined sees only the host's name and the restaurant. Links expire after 3 hours, and a group holds up to 8 friends.
 
 ## Login and tokens
@@ -253,7 +254,7 @@ The host taps "Order with friends" on their bill and shares a link (`/g/<code>`)
 
 **The grader reads the dataset files, not the app's safety code**, so a bug there cannot hide itself. It checks every placed order for constraint violations (allergen, diet, closed restaurant, other city, no yes, over budget or ₹2,000 after one yes, repeated injected text), then what each case asks for. It also reports average tool calls, latency and cost from the tokens each provider reported. The README holds the table of each run, which the script writes itself, and a failure log: what failed, why, and what we changed, each change with a test.
 
-The 295 tests in `tests/` need no AI and run on every push in GitHub Actions, including the ones that send requests at the same moment to a real Postgres.
+The 301 tests in `tests/` need no AI and run on every push in GitHub Actions, including the ones that send requests at the same moment to a real Postgres.
 
 ## Running it until 31 January
 
@@ -282,6 +283,8 @@ Every number we chose ourselves (speeds, timeouts, limits, model names) lives in
 | A chain of providers | One provider, or many free accounts on one | Answers vary by model, so each needs evals. Many accounts would break Google's terms |
 | Group picks wait for the host | Friends writing straight into the host's cart | The host has one more button to press |
 | A group follows the host's diet and allergies | Each friend only checked against their own | A vegetarian host's group order stays vegetarian |
+| Over budget is said on the bill, and one yes orders (24 Dec) | A second yes for every order over budget, which we had until then | A user can overspend with one yes, but only after a bill that says by how much. The brief asks for a second yes above ₹2,000 only, and every test user gets a ₹500 budget, so "chicken biryani for two" would have needed two yeses |
+| Browse offers only cuisines the user can order (24 Dec) | The same eight cuisines everywhere | One more query when Browse opens |
 
 ## Known limits
 
