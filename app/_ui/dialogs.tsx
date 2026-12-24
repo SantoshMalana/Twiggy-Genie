@@ -125,7 +125,7 @@ export function ProfileDialog({ profile, onClose, onSaved }: {
             <input type="checkbox" checked={budget === null} onChange={(e) => setBudget(e.target.checked ? null : 500)} />
             No budget
           </label>
-          <p className="quiet small">Above your budget, or above ₹2,000, Genie asks you twice before ordering.</p>
+          <p className="quiet small">If an order goes over your budget, the bill says so before you say yes. Above ₹2,000, Genie asks you twice.</p>
         </fieldset>
 
         <fieldset>

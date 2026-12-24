@@ -102,7 +102,7 @@ export const previewOutput = cartOutput.omit({ removed_for_new_limits: true }).e
   warnings: z.array(z.string()).describe("Show these to the user"),
   needs_second_yes: z
     .array(z.string())
-    .describe("If not empty, place_order will ask for a second yes for these reasons"),
+    .describe("If not empty (orders above ₹2,000), place_order will ask for a second yes for these reasons"),
   confirmation_id: z.string(),
   expires_at: z.string(),
   next_step: z.string(),

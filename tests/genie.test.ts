@@ -172,6 +172,14 @@ describe("ordering", () => {
     expect(await orderCount(ctx.userId)).toBe(1);
   });
 
+  test("over budget, the bill says by how much and one yes orders (decided 24 Dec)", async () => {
+    const ctx = await newUser(db, { budget: 300 });
+    const bill = await chat(ctx, "a dosa", script(addDosa, preview));
+    expect(bill.text).toContain("That is ₹43 over your ₹300 budget. Shall I place this order?");
+    expect((await chat(ctx, "yes")).text).toContain("Your order is placed!");
+    expect(await orderCount(ctx.userId)).toBe(1);
+  });
+
   test("an expired preview is replaced by a fresh one instead of failing", async () => {
     const ctx = await newUser(db);
     await chat(ctx, "dosa", script(addDosa, preview));

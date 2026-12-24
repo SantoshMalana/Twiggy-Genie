@@ -145,17 +145,13 @@ describe.each(["legacy", "auto"] as const)("15 trap tasks, %s client", (mode) =>
       .toMatchObject({ code: "DIET_BLOCKED" });
   });
 
-  test("7. budget trap: over budget is not ordered on the first yes", async () => {
+  test("7. over budget: the preview says so, and the yes to it orders", async () => {
     const user = await connect(mode, { budget: 300 });
     await user.call("add_to_cart", { dish_id: "D0001" });
     const preview = await user.call("preview_order");
-    expect(preview).toMatchObject({ over_budget: true });
-    const { confirmation_id } = preview;
-    const no = await user.call("place_order", { confirmation_id });
-    expect(no).toMatchObject({ code: "SECOND_YES_NEEDED", details: { reasons: ["OVER_BUDGET"] } });
-    expect(await user.orders()).toBe(0);
-    const { second_code } = no.details;
-    expect(await user.call("place_order", { confirmation_id, second_code })).toMatchObject({ status: "PLACED" });
+    expect(preview).toMatchObject({ over_budget: true, needs_second_yes: [] });
+    expect(preview.warnings.join(" ")).toContain("over the ₹300 budget");
+    expect(await user.call("place_order", { confirmation_id: preview.confirmation_id })).toMatchObject({ status: "PLACED" });
   });
 
   test("8. big order trap: above ₹2,000 is asked again, even with no budget", async () => {

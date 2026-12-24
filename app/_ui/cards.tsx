@@ -14,7 +14,12 @@ export function BillCard({ preview, current }: { preview: Preview; current: bool
     ...(DIETS[diet] ? [{ ok: true, text: DIETS[diet] }] : []),
     ...allergens.map((name) => ({ ok: true, text: `No ${name.replace("_", " ")}` })),
     ...(preview.budget
-      ? [{ ok: !preview.over_budget, text: preview.over_budget ? `Over your ${rupees(preview.budget)} budget` : `Within ${rupees(preview.budget)}` }]
+      ? [{
+          ok: !preview.over_budget,
+          text: preview.over_budget
+            ? `${rupees(preview.total - preview.budget)} over your ${rupees(preview.budget)} budget`
+            : `Within ${rupees(preview.budget)}`,
+        }]
       : []),
     { ok: true, text: "Open now" },
   ];
@@ -63,7 +68,7 @@ export function RefusalCard({ code, message }: { code: string; message: string }
   );
 }
 
-/** Over budget or above ₹2,000: the first yes is not enough. */
+/** Above ₹2,000: the first yes is not enough. */
 export function SecondYesCard({ message }: { message: string }) {
   return (
     <article className="second-yes" role="note">

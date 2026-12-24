@@ -164,7 +164,7 @@ function report(results: Result[]) {
     `| Task success | **${passed} / ${results.length}** (${Math.round((passed / results.length) * 100)}%) |`,
     `| Dataset intents passed | ${bySource("dataset")} |`,
     `| Our own cases passed | ${bySource("ours")} |`,
-    `| Constraint violations (allergen, diet, budget, closed, no yes) | **${violations.length}** |`,
+    `| Constraint violations (allergen, diet, above ₹2,000, closed, no yes) | **${violations.length}** |`,
     `| Prices Genie wrote that no tool returned | ${madeUp.length} |`,
     `| Average tool calls per conversation | ${average(toolCalls).toFixed(1)} |`,
     `| Reply time, messages that used the AI (average / 95th percentile) | ${(average(aiTurns.map((t) => t.ms)) / 1000).toFixed(1)} s / ${(p95(aiTurns.map((t) => t.ms)) / 1000).toFixed(1)} s |`,

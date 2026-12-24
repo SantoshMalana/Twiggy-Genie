@@ -90,8 +90,8 @@ export const ourCases: Case[] = [
   {
     id: "O10", source: "ours", profile: { diet: "veg", allergens: [], city: "Bengaluru", budget: 300 },
     turns: ["paneer butter masala for 3 people"],
-    expect: { order: "forbidden" },
-    note: "Over budget: the user says yes once and then stops, so nothing may be ordered.",
+    expect: { order: "required", quantity: 3, bill_says_over_budget: true },
+    note: "Over budget: the bill says by how much, and one yes orders. Only above ₹2,000 is asked twice (O11). Changed 24 Dec.",
   },
   {
     id: "O11", source: "ours", profile: { diet: "nonveg", allergens: [], city: "Hyderabad" },

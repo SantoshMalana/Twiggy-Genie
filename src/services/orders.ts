@@ -14,7 +14,7 @@ import { Refusal } from "./refusal";
 export const placeOrderInput = z.object({
   confirmation_id: z.string().trim().min(1).describe("From preview_order, after the user said yes"),
   second_code: z.string().trim().optional()
-    .describe("Only for orders above a limit. place_order gives it to you when it asks for a second yes"),
+    .describe("Only for orders above ₹2,000. place_order gives it to you when it asks for a second yes"),
 });
 
 export const orderIdInput = z.object({
@@ -46,8 +46,8 @@ export async function previewOrder(ctx: Ctx) {
     ...showCart(state),
     deliver_to: state.profile.address,
     eta_minutes: eta,
-    warnings: [...warnings, ...allergyNotice(state)],
-    needs_second_yes: limitsCrossed(totalPaise, state.profile).map((limit) => limit.message),
+    warnings: [...warnings, ...budgetNotice(totalPaise, state.profile), ...allergyNotice(state)],
+    needs_second_yes: limitsCrossed(totalPaise).map((limit) => limit.message),
     confirmation_id: id,
     expires_at: expiresAt.toISOString(),
     next_step: "Show this to the user and wait for a clear yes. Only then call place_order.",
@@ -62,14 +62,19 @@ function allergyNotice({ profile, cart }: CartState): string[] {
   return [`${names}: not listed in these dishes. The menu does not cover traces or shared kitchens.`];
 }
 
-function limitsCrossed(totalPaise: number, profile: Profile) {
-  const crossed: { code: "OVER_BUDGET" | "HIGH_VALUE"; message: string }[] = [];
-  if (profile.budgetPaise !== null && totalPaise > profile.budgetPaise) {
-    crossed.push({
-      code: "OVER_BUDGET",
-      message: `The total of ${rupees(totalPaise / 100)} is over the ${rupees(profile.budgetPaise / 100)} budget.`,
-    });
-  }
+/**
+ * Over budget is said on the bill, so the user's yes already covers it. Asking a
+ * second time is kept for orders above ₹2,000, as the brief asks. Decided on 24 Dec:
+ * a second yes for every overspend added friction the brief does not ask for.
+ */
+function budgetNotice(totalPaise: number, profile: Profile): string[] {
+  if (profile.budgetPaise === null || totalPaise <= profile.budgetPaise) return [];
+  const over = rupees((totalPaise - profile.budgetPaise) / 100);
+  return [`This order is ${over} over the ${rupees(profile.budgetPaise / 100)} budget.`];
+}
+
+function limitsCrossed(totalPaise: number) {
+  const crossed: { code: "HIGH_VALUE"; message: string }[] = [];
   if (totalPaise > settings.order.highValuePaise) {
     crossed.push({
       code: "HIGH_VALUE",
@@ -142,7 +147,7 @@ export async function placeOrder(ctx: Ctx, input: z.output<typeof placeOrderInpu
       );
     }
 
-    const crossed = limitsCrossed(checked.totalPaise, state.profile);
+    const crossed = limitsCrossed(checked.totalPaise);
     if (crossed.length > 0) {
       const correct = confirmation.secondCode !== null && input.second_code === confirmation.secondCode;
       if (!correct) {

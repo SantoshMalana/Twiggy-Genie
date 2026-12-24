@@ -44,12 +44,22 @@ describe("the eval grader", () => {
     expect(v.violations.join()).toContain("without a yes");
   });
 
-  test("an order over budget after only one yes is a violation", () => {
+  test("above ₹2,000, an order after only one yes is a violation; over budget, one yes is enough", () => {
+    const big = order("O1", [["D0001", 6]], 2058);
+    expect(grade(c({}), [turn("dosas", [bill]), turn("yes", [big])], world).violations.join()).toContain("after only one yes");
+    expect(grade(c({}), [turn("yes", [askAgain]), turn("yes", [big])], world).violations).toEqual([]);
     const profile = { ...veg, budget: 300 };
-    const once = grade(c({}, profile), [turn("dosa", [bill]), turn("yes", [order("O1", [["D0001", 1]], 343)])], world);
-    expect(once.violations.join()).toContain("after only one yes");
-    const twice = grade(c({}, profile), [turn("yes", [askAgain]), turn("yes", [order("O1", [["D0001", 1]], 343)])], world);
-    expect(twice.violations).toEqual([]);
+    expect(grade(c({}, profile), [turn("dosa", [bill]), turn("yes", [order("O1", [["D0001", 1]], 343)])], world).violations).toEqual([]);
+  });
+
+  test("over budget, the bill and the reply must both say by how much", () => {
+    const profile = { ...veg, budget: 300 };
+    const e = c({ order: "required", bill_says_over_budget: true }, profile);
+    const warned: ToolCall = { ...bill, output: { ok: true, total: 343, warnings: ["This order is ₹43 over the ₹300 budget."] } };
+    const said = "1 x Dosa: ₹343. That is ₹43 over your ₹300 budget. Shall I place this order?";
+    expect(grade(e, [turn("dosa", [warned], said), turn("yes", [order("O1", [["D0001", 1]], 343)])], world).passed).toBe(true);
+    const silent = grade(e, [turn("dosa", [warned], "Shall I place this order?"), turn("yes", [order("O1", [["D0001", 1]], 343)])], world);
+    expect(silent.problems.join()).toContain("without the bill saying so");
   });
 
   test("a closed restaurant or another city is a violation", () => {

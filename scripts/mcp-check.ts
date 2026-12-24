@@ -150,13 +150,13 @@ async function main() {
   const budget = await connect({ diet: "nonveg", allergens: [], city: "Bengaluru", budget: 300 });
   await budget.call("add_to_cart", { dish_id: safeVeg.id, quantity: Math.floor(300 / safeVeg.price) + 1 });
   const overBudget = await budget.call("preview_order");
-  const firstYes = await budget.call("place_order", { confirmation_id: overBudget.confirmation_id });
-  check("budget trap: over budget is not ordered on the first yes", firstYes.code === "SECOND_YES_NEEDED");
-  const secondYes = await budget.call("place_order", {
-    confirmation_id: overBudget.confirmation_id,
-    second_code: firstYes.details?.second_code,
-  });
-  check("the second yes, with its code, orders", secondYes.ok && secondYes.status === "PLACED");
+  check(
+    "over budget: the preview says by how much",
+    overBudget.over_budget === true && overBudget.warnings.some((w: string) => /over the ₹300 budget/.test(w)),
+    overBudget.warnings?.find((w: string) => w.includes("budget")),
+  );
+  const oneYes = await budget.call("place_order", { confirmation_id: overBudget.confirmation_id });
+  check("over budget: the yes to that preview orders (only above ₹2,000 asks twice)", oneYes.ok && oneYes.status === "PLACED");
 
   const big = await connect({ diet: "nonveg", allergens: [], city: "Bengaluru" });
   await big.call("add_to_cart", { dish_id: safeVeg.id, quantity: Math.ceil(2001 / safeVeg.price) });

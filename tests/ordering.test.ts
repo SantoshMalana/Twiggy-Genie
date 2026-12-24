@@ -241,11 +241,10 @@ describe("placing an order", () => {
   });
 });
 
-describe("orders above a limit need a second yes", () => {
+describe("orders above ₹2,000 need a second yes", () => {
   test.each([
     ["above ₹2,000", {}, 6, ["HIGH_VALUE"]],
-    ["above the budget", { budget: 300 }, 1, ["OVER_BUDGET"]],
-    ["above both", { budget: 300 }, 6, ["OVER_BUDGET", "HIGH_VALUE"]],
+    ["above ₹2,000 and the budget", { budget: 300 }, 6, ["HIGH_VALUE"]],
   ])("%s", async (_name, profile, quantity, reasons) => {
     const ctx = await newUser(db, profile);
     await add(ctx, { dish_id: "D0001", quantity });
@@ -260,6 +259,15 @@ describe("orders above a limit need a second yes", () => {
 
     const code = first.details!.second_code as string;
     expect((await place(ctx, preview.confirmation_id, code)).status).toBe("PLACED");
+  });
+
+  test("over budget, the bill says so and one yes orders (decided 24 Dec)", async () => {
+    const ctx = await newUser(db, { budget: 300 });
+    await add(ctx, { dish_id: "D0001" }); // ₹343
+    const preview = await previewOrder(ctx);
+    expect(preview).toMatchObject({ over_budget: true, needs_second_yes: [] });
+    expect(preview.warnings).toContain("This order is ₹43 over the ₹300 budget.");
+    expect((await place(ctx, preview.confirmation_id)).status).toBe("PLACED");
   });
 
   test("exactly ₹2,000 does not ask again", async () => {

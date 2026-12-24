@@ -117,7 +117,7 @@ export function Start({ invite }: { invite?: string }) {
       <footer>
         <ul>
           <li><Icon name="check" /> A dish with an allergen on your list can&rsquo;t enter your cart, even if the AI gets it wrong.</li>
-          <li><Icon name="bill" /> Nothing is ordered until you see the bill and say yes. Over budget, Genie asks twice.</li>
+          <li><Icon name="bill" /> Nothing is ordered until you see the bill and say yes. Above ₹2,000, Genie asks twice.</li>
           <li><Icon name="plug" /> The same safe ordering works from Claude and other AI apps that support MCP.</li>
         </ul>
       </footer>

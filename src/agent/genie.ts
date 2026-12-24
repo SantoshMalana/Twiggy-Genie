@@ -334,10 +334,13 @@ function resultsOf(step: StepResult<ToolSet>): { name: string; answer: Answer }[
 // ---------- Words ----------
 
 function askToConfirm(preview: Answer): string {
+  const over = preview.over_budget
+    ? ` That is ${rupees(preview.total - preview.budget)} over your ${rupees(preview.budget)} budget.`
+    : "";
   const again = preview.needs_second_yes.length > 0 ? ` ${preview.needs_second_yes.join(" ")}` : "";
   return (
     `${list(preview.items)} from ${preview.restaurant.name}: ${rupees(preview.total)}, ` +
-    `in about ${preview.eta_minutes} minutes.${again} Shall I place this order?`
+    `in about ${preview.eta_minutes} minutes.${over}${again} Shall I place this order?`
   );
 }
 
