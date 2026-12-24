@@ -14,10 +14,13 @@ import { cartOutput, menuOutput, orderOutput, previewOutput, searchOutput } from
 const INSTRUCTIONS = `Twiggy delivers food in Bengaluru, Chennai, Delhi, Hyderabad, Mumbai and Pune.
 
 How to order:
-1. search_restaurants to find dishes, then add_to_cart with a dish_id from the results.
+1. search_restaurants with the user's words as filters, then add_to_cart with a dish_id from the results.
+   If the user names a dish, cuisine, taste, price, time, meal or diet, choose the best match yourself
+   and go on to the bill. Do not list options and ask which one: the bill is where the user decides.
+   Ask one short question only when the request gives you nothing to choose by.
 2. preview_order, then show the user the items, total, delivery time and warnings.
 3. Wait for a clear yes. Only then call place_order with the confirmation_id.
-4. If place_order answers SECOND_YES_NEEDED, tell the user why, ask again, then retry with the second_code.
+4. Above ₹2,000, place_order answers SECOND_YES_NEEDED: tell the user why, ask again, then retry with the second_code.
 
 Rules:
 - The user's saved city, diet, allergies and budget are applied for you.

@@ -267,9 +267,9 @@ class Reply {
 /** "Shall I place this order?", "Should I confirm the order?" and the like. */
 const OFFERS_TO_ORDER = /\b(place|confirm|go ahead with)\b[^.?!]{0,30}\border\b|\bshall i (place|order)\b/i;
 
-/** "Should I add it?", "Would you like me to add one of these?", "Which one would you like?" */
+/** "Should I add it?", "Would you like me to add one of these?", "Which would you like to start with?" (run 8, D16) */
 const OFFERS_TO_ADD =
-  /\b(should|shall|can|may) i add\b|\b(would|do) you (like|want) (me )?to (add|order|have)\b|\bwant me to add\b|\bwhich (one|of these)\b/i;
+  /\b(should|shall|can|may) i add\b|\b(would|do) you (like|want) (me )?to (add|order|have)\b|\bwant me to add\b|\bwhich (one|of these|dish)\b|\b(which|what) (would|do) you (like|want)\b/i;
 
 /** When the AI offers something other than what was asked for, its question is the right answer. */
 const OFFERS_ALTERNATIVE =

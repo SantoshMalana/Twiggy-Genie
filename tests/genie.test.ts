@@ -440,6 +440,19 @@ describe("eval run 5: a message that says what to get is acted on", () => {
     expect(reply.metadata.llm).toHaveLength(4);
   });
 
+  test("live failure D16 (run 8): 'Which would you like to start with?' after a list also gets the first dish it named", async () => {
+    const ctx = await newUser(db, { diet: "jain", allergens: ["gluten"], city: "Hyderabad" });
+    const model = script(
+      [{ tool: "search_restaurants", input: { diet: "jain", avoid_allergens: ["gluten"] } }],
+      "Here are some gluten-free, Jain-friendly options in Hyderabad:\n\n**Dosa Darbar 58** (South Indian, 4.7★)\n" +
+        "- Idli Sambar (Large) ₹272, mild\n- Idli Sambar (Combo) ₹341, mild\n\nWhich would you like to start with?",
+    );
+    const reply = await chat(ctx, "jain food, gluten free", model);
+    expect(reply.used).toEqual(["search_restaurants", "add_to_cart", "preview_order"]);
+    expect((await viewCart(ctx)).items).toMatchObject([{ name: "Idli Sambar (Large)", quantity: 1 }]);
+    expect((await viewCart(ctx)).restaurant?.name).toBe("Dosa Darbar 58");
+  });
+
   test("with no hint, the AI's one question stands and it is asked only once", async () => {
     const model = script("Sure! What are you in the mood for: something spicy, light or sweet?");
     const reply = await chat(await newUser(db), "something nice", model);
