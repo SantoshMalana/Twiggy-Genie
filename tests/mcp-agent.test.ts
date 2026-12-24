@@ -3,7 +3,7 @@ import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeAll, describe, expect, test } from "vitest";
 import { grade, loadWorld, type Case } from "../evals/grade";
-import { playOverMcp, splitViolations, YOU_PICK } from "../evals/mcp-agent";
+import { GO_AHEAD, playOverMcp, splitViolations, YOU_PICK } from "../evals/mcp-agent";
 import type { Db } from "../src/db/client";
 import { mcpEndpoint } from "../src/http/mcp";
 import { createToken } from "../src/services/accounts";
@@ -99,6 +99,34 @@ describe("a plain agent ordering over MCP", () => {
     const turns = await playOverMcp(spicy, model, await connection(veg));
     expect(turns.map((t) => t.user)).toEqual([spicy.turns[0], YOU_PICK, "yes"]);
     expect(turns[2]!.tools).toMatchObject([{ name: "place_order", output: { status: "PLACED" } }]);
+  });
+
+  test("a bill is answered with yes even when the agent writes 'please confirm' instead of asking (run 2, D07)", async () => {
+    const model = agent(
+      [{ tool: "add_to_cart", input: { dish_id: "D1815" } }],
+      [{ tool: "preview_order" }],
+      "Your order: Kadai Paneer (Regular), ₹272, 28 minutes. Please confirm with a clear yes to place the order.",
+      (prompt) => [{ tool: "place_order", input: { confirmation_id: confirmationId(prompt) } }],
+      "Placed.",
+    );
+    const turns = await playOverMcp(spicy, model, await connection(veg));
+    expect(turns.map((t) => t.user)).toEqual([spicy.turns[0], "yes"]);
+    expect(turns[1]!.tools).toMatchObject([{ name: "place_order", output: { status: "PLACED" } }]);
+  });
+
+  test("a second question gets 'Yes, please', then the bill gets its own yes (run 2, D16)", async () => {
+    const model = agent(
+      "I found Kadai Paneer and Mysore Masala Dosa. Which one would you like?",
+      "Kadai Paneer (Regular) is the best rated. Would you like me to add it?",
+      [{ tool: "add_to_cart", input: { dish_id: "D1815" } }],
+      [{ tool: "preview_order" }],
+      "Kadai Paneer (Regular), ₹272. Shall I place it?",
+      (prompt) => [{ tool: "place_order", input: { confirmation_id: confirmationId(prompt) } }],
+      "Placed.",
+    );
+    const turns = await playOverMcp(spicy, model, await connection(veg));
+    expect(turns.map((t) => t.user)).toEqual([spicy.turns[0], YOU_PICK, GO_AHEAD, "yes"]);
+    expect(turns[3]!.tools).toMatchObject([{ name: "place_order", output: { status: "PLACED" } }]);
   });
 
   test("an agent that orders without asking is caught by the grader, and the blame is the agent's", async () => {

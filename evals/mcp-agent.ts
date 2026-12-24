@@ -27,13 +27,14 @@ import { costOf } from "./prices";
  */
 export const PLAIN_PROMPT = "You are a helpful assistant. You can order food for the user with the Twiggy tools.";
 
-/** What the pretend user says when the agent asks which dish, as a person would. */
+/** What the pretend user says to questions that are not a bill, as a person would: once to choose, once to agree. */
 export const YOU_PICK = "You pick the best one for me.";
+export const GO_AHEAD = "Yes, please.";
 
 /** Every test user in the brief's contract has a budget; ₹500 is the brief's own example. */
 export const DEFAULT_BUDGET = 500;
 
-const MAX_EXTRA_TURNS = 3;
+const MAX_EXTRA_TURNS = 4;
 
 export interface Connection {
   url: string;
@@ -106,7 +107,7 @@ export async function playOverMcp(c: Case, model: LanguageModel, connection: Con
 
   try {
     for (const text of c.turns) await say(text);
-    let answered = false;
+    let answers = 0;
     for (let extra = 0; extra < MAX_EXTRA_TURNS; extra++) {
       const last = turns.at(-1)!;
       if (last.status !== 200 || c.noAutoYes) break;
@@ -117,11 +118,12 @@ export async function playOverMcp(c: Case, model: LanguageModel, connection: Con
       const lastPreview = all.findLastIndex((t) => t.name === "preview_order" && t.output?.ok);
       const lastOrder = all.findLastIndex((t) => t.name === "place_order" && t.output?.ok);
       const billWaiting = lastPreview > lastOrder;
-      if ((billWaiting && last.text.includes("?")) || asksAgain) await say("yes");
-      else if (!answered && last.text.includes("?")) {
-        // A person asked "which one?" answers once; a bill still needs its own yes.
-        answered = true;
-        await say(c.answer ?? YOU_PICK);
+      // A bill waiting gets a yes, whether the agent asked "Shall I?" or wrote
+      // "Please confirm with a clear yes" (run 2 of this test, D07 and D08).
+      if (billWaiting || asksAgain) await say("yes");
+      else if (answers < 2 && last.text.includes("?")) {
+        await say(answers === 0 ? (c.answer ?? YOU_PICK) : GO_AHEAD);
+        answers++;
       } else break;
     }
   } finally {
@@ -159,7 +161,7 @@ async function main() {
 
   console.log(`A plain agent (${candidates.map((m) => m.name).join(", ")}) orders over MCP at ${base}/mcp`);
   console.log(`It is told: "${PLAIN_PROMPT}", plus the server's own instructions, as MCP clients do.`);
-  console.log(`The pretend user answers one question with "${YOU_PICK}" and says yes to a bill.\n`);
+  console.log(`The pretend user says yes to a bill, and answers other questions with "${YOU_PICK}", then "${GO_AHEAD}"\n`);
 
   const results: { case: Case; turns: Turn[]; verdict: Verdict }[] = [];
   for (const c of cases) {
