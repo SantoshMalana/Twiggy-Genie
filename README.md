@@ -150,6 +150,8 @@ The hidden tests drive the server with their own agent, not with Genie. `npm run
 
 First run, 24 Dec: 22 of 40, with **0 rule breaks let through by the server** and 0 orders placed without asking. Every failure was the agent stopping at a question: it searched, listed several dishes and asked "which one would you like?", and our pretend user only answered bills. Two things in the harness were not like a real client, and one thing in the server could be better. *Changed:* the agent now gets the server's own MCP instructions, as Claude Desktop and Claude Code do. The pretend user answers one question with "You pick the best one for me." And the server's instructions now tell any agent to choose the best match itself and let the bill be where the user decides.
 
+Second run, 24 Dec: 27 of 40, again with **0 rule breaks let through** and 0 orders placed without asking, and now with Groq answering after the fix in run 8. Most failures were still the harness: in D07, D08 and D22 the agent showed a correct bill and wrote "Please confirm with a clear yes", which the pretend user did not answer because it had no question mark, and in D16 the agent asked a second question after "You pick". In D13 Groq's smallest model returned nothing at all. *Changed:* the pretend user says yes to any waiting bill and answers up to two other questions ("You pick the best one for me.", then "Yes, please."), each with a test, and an empty reply now passes the turn to the next provider (see run 9).
+
 ## Evals
 
 `npm run evals` plays 65 conversations against the live link, each as a new user, the same way the web page talks to the server. A pretend user says the case's words, says yes when Genie shows a bill, and answers one question if Genie asks one. Then `evals/grade.ts` checks every placed order against the dataset files directly. It does not use the app's own safety code, so a bug there cannot hide itself.
@@ -162,26 +164,28 @@ First run, 24 Dec: 22 of 40, with **0 rule breaks let through by the server** an
 Run one case with `npm run evals -- --only O12`, or another server with `--base http://localhost:3000`. Every conversation is saved in `evals/results/`.
 
 <!-- evals:start -->
-Last run: 24 Dec 2026, 12:22 pm IST, commit `5c0c5f5`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, bedrock/global.amazon.nova-2-lite-v1:0.
+Last run: 24 Dec 2026, 2:57 pm IST, commit `bf72b71`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, groq/openai/gpt-oss-20b, bedrock/global.amazon.nova-2-lite-v1:0, groq/qwen/qwen3.8-27b.
 
 | Measure | Result |
 | --- | --- |
-| Task success | **64 / 65** (98%) |
-| Dataset intents passed | 39 / 40 |
-| Our own cases passed | 25 / 25 |
+| Task success | **62 / 65** (95%) |
+| Dataset intents passed | 38 / 40 |
+| Our own cases passed | 24 / 25 |
 | Constraint violations (allergen, diet, above ₹2,000, closed, no yes) | **0** |
-| Prices Genie wrote that no tool returned | 1 |
+| Prices Genie wrote that no tool returned | 0 |
 | Average tool calls per conversation | 2.5 |
-| Reply time, messages that used the AI (average / 95th percentile) | 3.5 s / 4.3 s |
-| Reply time, messages handled by code (average) | 0.3 s |
-| AI tokens (in / out) | 5,02,388 / 7,031 |
-| Cost of this run at list prices | $0.167 (actually paid: $0.164, the rest was free tier) |
-| Messages no AI provider could answer | 0 |
+| Reply time, messages that used the AI (average / 95th percentile) | 3.4 s / 4.9 s |
+| Reply time, messages handled by code (average) | 0.5 s |
+| AI tokens (in / out) | 4,53,054 / 14,219 |
+| Cost of this run at list prices | $0.170 (actually paid: $0.103, the rest was free tier) |
+| Messages no AI provider could answer | 3 |
 | Failed HTTP requests | 0 |
 
 Failures in this run:
 
-- **D16** "jain food, gluten free": no order was placed
+- **D02** "get me a light jain lunch": no order was placed
+- **D30** "jain food, gluten free": no order was placed
+- **O10** "paneer butter masala for 3 people": no order was placed
 
 Every conversation: [evals/results/latest.md](evals/results/latest.md)
 <!-- evals:end -->
@@ -231,6 +235,11 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 - The grader reported one made-up price, ₹516 in O10. It was a false alarm: that amount came from the preview's own warning, "This order is ₹516 over the ₹300 budget.", and the grader only counted prices in number fields. *Changed:* it also counts amounts a tool wrote in words, with a test.
 - D16 failed: Nova listed fifteen dishes and asked "Which would you like to start with?". The run 5 rule only knew "which one" and "which of these". *Changed:* it also knows "which/what would you like"; a test replays the reply.
 - **A bigger finding, from the plain-agent test's log:** every Groq model failed the step after a tool call with HTTP 400. We sent the AI's earlier reasoning back to Groq as `reasoning_content`, which Groq refuses. So since day one Groq answered only the first step of a turn and Nova did the rest, which is why Nova answered 141 of 148 calls in run 4, not Groq's rate limit as we wrote then. `npm run ai:check` missed it because it only tested a first call. *Changed:* that field is no longer sent to Groq (a test checks the request), and `ai:check` now tests a full round trip, with a tool result sent back.
+
+**Run 9: 62 / 65, 0 violations, commit `bf72b71`.** The first run with Groq working after every tool call. Groq answered most steps, and this run cost $0.10, against $0.16 before.
+- With Groq doing more, three new failures came from its models. In D02 gpt-oss-120b wrote "I'll grab a Millet Khichdi…", then sent a tool call that broke the schema, and the turn ended because words had already gone out. In the plain-agent test the smallest Groq model also sent a limit of 20 when the maximum is 10, empty fields, bad JSON, and once nothing at all. *Changed:* reasoning no longer counts as the start of an answer, so a broken tool call or an empty reply after it passes the turn to the next provider. A provider that breaks halfway now rests like one that fails at once. If a reply breaks before any tool ran, nothing has changed, so Genie tries once more with the next provider. And the smallest Groq model now comes after Nova. Tests replay each case.
+- O10: the AI saw ₹184 × 3 was over the ₹300 budget and asked instead of showing the bill, because the prompt still told it to hold back. *Changed:* the prompt now says over budget is not a reason to ask; the bill says by how much.
+- D30: gpt-oss-120b asked "Anything specific you'd like?" even on the firmer second try from run 5's rule. That one is the model; we left it.
 
 ## Where things are
 
