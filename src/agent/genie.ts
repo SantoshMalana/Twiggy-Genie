@@ -12,7 +12,7 @@ import { instructions } from "./prompt";
 import type { Answer, TwiggyTools } from "./tools";
 import {
   asksForBill, asksForUsual, asksToTrack, isClearYes, mentionsCancel, quantityAsked, quantityEdit, saysWhatToGet,
-  unclearItems, wantsMilder,
+  asksToSwap, unclearItems, wantsMilder,
 } from "./understand";
 import { orderWaitingForYes, type Waiting } from "./waiting";
 
@@ -186,8 +186,14 @@ class Reply {
     // The AI found dishes and asked "should I add it?" although the message said
     // what to get. Code adds the dish the AI named and shows the bill, which still
     // waits for a yes. Live failures D09 and D13.
-    const named = lastChange < 0 && saysWhatToGet(text) ? dishOffered(steps) : undefined;
+    const named = lastChange < 0 && saysWhatToGet(text) ? dishOffered(steps, OFFERS_TO_ADD) : undefined;
     if (named) return this.addOffered(named, text);
+    // The same for a swap: the AI found the replacement and asked "shall I swap to
+    // this?". With one dish in the cart it is clear what goes out, so code swaps it
+    // and shows the bill. The brief's own example, run 10, O25.
+    const only = cart.items?.length === 1 ? (cart.items[0].dish_id as string) : undefined;
+    const swapIn = lastChange < 0 && only && asksToSwap(text) ? dishOffered(steps, OFFERS_TO_SWAP, SWAP_DECLINED) : undefined;
+    if (swapIn && only && swapIn !== only) return this.swapOffered(swapIn, only, text);
     // The AI offered to place an order but showed no bill. A "yes" must always
     // answer a bill, so code shows the cart's bill now.
     const offered = OFFERS_TO_ORDER.test(finalText(steps));
@@ -242,6 +248,17 @@ class Reply {
     return { failed, ranTool, held, steps: await result.steps };
   }
 
+  private async swapOffered(dishId: string, out: string, text: string) {
+    const answer = await this.use("add_to_cart", {
+      dish_id: dishId,
+      replace_dish_id: out,
+      ...(wantsMilder(text) && { milder: true }),
+    });
+    if (!answer.ok) return this.say(answer.message ?? "I could not swap that.");
+    this.say("I have swapped it so you can see the bill. Ask for something else to change it.");
+    return this.preview();
+  }
+
   private async addOffered(dishId: string, text: string) {
     const answer = await this.use("add_to_cart", { dish_id: dishId, quantity: quantityAsked(text) ?? 1 });
     if (!answer.ok) return this.say(answer.message ?? "I could not add that.");
@@ -275,7 +292,14 @@ const OFFERS_TO_ORDER = /\b(place|confirm|go ahead with)\b[^.?!]{0,30}\border\b|
 
 /** "Should I add it?", "Would you like me to add one of these?", "Which would you like to start with?" (run 8, D16) */
 const OFFERS_TO_ADD =
-  /\b(should|shall|can|may) i add\b|\b(would|do) you (like|want) (me )?to (add|order|have)\b|\bwant me to add\b|\bwhich (one|of these|dish)\b|\b(which|what) (would|do) you (like|want)\b/i;
+  /\b(should|shall|can|may) i add\b|\b(would|do) you (like|want) (me )?to (add|order|have)\b|\bwant me to add\b|\bwhich (one|of these|dish)\b|\b(which|what) (would|do) you (like|want)\b|\badd kar(na|u|un|oon|doon|dein|de)\b|\bkaun ?sa\b|\bchahenge\b/i;
+
+/** For a swap, "instead" is how the offer is said, so only real declines count. */
+const SWAP_DECLINED = /\b(however|unfortunately|sorry|can['’]t|cannot|not available|isn['’]t available|no longer|but)\b/i;
+
+/** "Shall I swap to this?", "Would you like me to replace it?" (run 10, O25) */
+const OFFERS_TO_SWAP =
+  /\b(should|shall|can|may) i (swap|replace|switch|change)\b|\b(would|do) you (like|want) (me )?to (swap|replace|switch)\b|\bswap (it|to|for)\b|\bbadal (doon|du|de)\b/i;
 
 /** When the AI offers something other than what was asked for, its question is the right answer. */
 const OFFERS_ALTERNATIVE =
@@ -303,9 +327,9 @@ function asksInsteadOfActing(reply: string): boolean {
  * menu results. Undefined if a lookup came back empty, because then the AI is
  * offering something other than what was asked for.
  */
-function dishOffered(steps: StepResult<ToolSet>[]): string | undefined {
+function dishOffered(steps: StepResult<ToolSet>[], offers: RegExp, declined = OFFERS_ALTERNATIVE): string | undefined {
   const reply = finalText(steps);
-  if (!OFFERS_TO_ADD.test(reply) || OFFERS_ALTERNATIVE.test(reply)) return undefined;
+  if (!offers.test(reply) || declined.test(reply)) return undefined;
   const lookups = steps.flatMap(resultsOf).filter(({ name }) => name === "search_restaurants" || name === "get_menu");
   if (lookups.length === 0) return undefined;
   if (lookups.some(({ answer }) => !answer.ok || (answer.restaurants ?? answer.dishes ?? []).length === 0)) return undefined;

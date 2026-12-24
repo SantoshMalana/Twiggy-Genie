@@ -139,6 +139,11 @@ export function saysWhatToGet(text: string): boolean {
   );
 }
 
+/** "swap the paneer for…", "replace it", "badal do": the user wants one dish in the cart exchanged. */
+export function asksToSwap(text: string): boolean {
+  return /\b(swap|replace|switch|exchange|change|instead|badal|badlo)\b/i.test(text);
+}
+
 /** "less spicy", "milder", "kam teekha": a swap must then lower the spice level. */
 const MILDER =
   /\b(less spicy|less hot|milder|mild|not (so |too |that )?spicy|less teekha|kam teekha|kam spicy|kam mirch|teekha nahi)\b/i;

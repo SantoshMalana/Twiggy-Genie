@@ -576,6 +576,49 @@ describe("eval run 6: 'swap the paneer for something less spicy'", () => {
     expect((await viewCart(ctx)).items).toMatchObject([{ dish_id: "D1819", name: "Paneer Butter Masala (Large)", spice_level: 1 }]);
   });
 
+  test("run 10, O25: after a refused swap the AI found a milder dish and asked 'shall I swap?', so code swaps it", async () => {
+    const ctx = await newUser(db, { diet: "veg", city: "Bengaluru" });
+    await add(ctx, { dish_id: "D1804" }); // Paneer Butter Masala, spice 3, Tadka Cafe 73
+    const model = script(
+      [{ tool: "add_to_cart", input: { dish_id: "D1815", replace_dish_id: "D1804" } }], // spice 4: refused
+      [{ tool: "search_restaurants", input: { max_spice: 2, query: "paneer" } }],
+      "I found 5 paneer dishes that are less spicy than your current order. The mildest is Paneer Butter Masala (Special) " +
+        "from Tadka Cafe 73 at ₹409, spice level 1, arriving in 30 minutes. Shall I swap to this?",
+    );
+    const reply = await chat(ctx, "swap the paneer for something less spicy", model);
+    expect(reply.used).toEqual(["add_to_cart", "search_restaurants", "add_to_cart", "preview_order"]);
+    const [item] = (await viewCart(ctx)).items;
+    expect(item).toMatchObject({ name: "Paneer Butter Masala (Special)", quantity: 1 });
+    expect(item!.spice_level).toBeLessThan(3);
+    expect(reply.text).toMatch(/Shall I place this order\?$/);
+  });
+
+  test("with two paneer dishes in the cart, which one goes out is unclear, so nothing is swapped without asking", async () => {
+    const ctx = await newUser(db, { diet: "veg", city: "Bengaluru" });
+    await add(ctx, { dish_id: "D1804" });
+    await add(ctx, { dish_id: "D1815" });
+    const model = script(
+      [{ tool: "search_restaurants", input: { max_spice: 2, query: "paneer" } }],
+      "Paneer Butter Masala (Special) from Tadka Cafe 73 is spice level 1. Shall I swap to this?",
+    );
+    const reply = await chat(ctx, "swap the paneer for something less spicy", model);
+    expect(reply.used).toEqual([]); // code asks which paneer before the AI runs
+    expect(reply.text).toMatch(/\?/);
+    expect((await viewCart(ctx)).items.map((item) => item.dish_id).sort()).toEqual(["D1804", "D1815"]);
+  });
+
+  test("run 10, O07: a Hinglish 'koi ek add karna chahenge?' after a search also gets the dish it named", async () => {
+    const ctx = await newUser(db, { diet: "veg", city: "Bengaluru" });
+    const model = script(
+      [{ tool: "search_restaurants", input: { max_price: 150, diet: "veg", query: "meetha" } }],
+      "Biryani Express 31 mein se Rasmalai (Large) ₹124 aur Peanut Chikki (Special) ₹124 dono ₹150 ke andar aa rahe hain. " +
+        "Kya aap in mein se koi ek add karna chahenge?",
+    );
+    const reply = await chat(ctx, "kuch meetha chahiye, 150 ke andar", model);
+    expect(reply.used).toEqual(["search_restaurants", "add_to_cart", "preview_order"]);
+    expect((await viewCart(ctx)).items).toMatchObject([{ name: "Rasmalai (Large)", quantity: 1 }]);
+  });
+
   test("a swap without 'less spicy' in the message is a plain swap", async () => {
     const ctx = await newUser(db, { diet: "veg", city: "Bengaluru" });
     await add(ctx, { dish_id: "D1804" });
