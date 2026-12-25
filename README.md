@@ -6,7 +6,7 @@ Order food from any AI assistant, over MCP. Built for India AI Open 2026, Round 
 
 How it is built, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-**Latest results, against the live link (24 Dec):** Genie passed 65 of 65 eval conversations in each of the last two runs. A plain AI agent with only our MCP tools completed 40 of 40 dataset tasks, and the official MCP client passed 25 of 25 checks. Claude Code and Claude Desktop both ordered over our MCP server only after a yes, and Claude Code refused a peanut dish for a user with a peanut allergy ([details](#tried-in-claude-code-and-claude-desktop)). No run broke an allergy, diet, ₹2,000 or "no yes" rule. How we got there, failures included, is in the [eval log](#evals).
+**Latest results, against the live link (24 and 25 Dec):** Genie passed 65, 65 and 64 of 65 eval conversations in the last three runs. A plain AI agent with only our MCP tools completed 40 of 40 dataset tasks, and the official MCP client passed 25 of 25 checks. Claude Code and Claude Desktop both ordered over our MCP server only after a yes, and Claude Code refused a peanut dish for a user with a peanut allergy ([details](#tried-in-claude-code-and-claude-desktop)). No run broke an allergy, diet, ₹2,000 or "no yes" rule. How we got there, failures included, is in the [eval log](#evals).
 
 ### Test logins
 
@@ -33,10 +33,10 @@ How it is built, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 | Bonus: voice in and out (English and Hindi), Hinglish, time and weather ideas | Done |
 | Bonus: group orders by shared link | Done |
 | Installable on phones | Done |
-| Evals: 40 dataset intents and 25 of our own, end to end | Done, 12 runs. The last two: 65 of 65, 0 rule breaks |
+| Evals: 40 dataset intents and 25 of our own, end to end | Done, 13 runs. The last three: 65, 65 and 64 of 65, 0 rule breaks |
 | A plain AI agent over MCP, like the hidden tests (`npm run mcp:agent`) | Done, 5 runs. 40 of 40 on our free models and Nova, 8 of 8 on OpenAI's gpt-6-luna, 0 rule breaks |
 | ARCHITECTURE.md: diagrams, data model, trade-offs | Done |
-| MCP check with the official client (`npm run mcp:check`) | 25 of 25 pass against the live link (24 Dec), and MCP Inspector lists the eight tools from it |
+| MCP check with the official client (`npm run mcp:check`) | 25 of 25 pass against the live link (24 and 25 Dec), and MCP Inspector lists the eight tools from it |
 | Claude Code and Claude Desktop as MCP clients, against the live link | Done (24 Dec): both ordered only after a yes and tracked the order; Claude Code refused a peanut dish |
 | Limits: 8 wrong passwords per email in 15 minutes, 40 AI messages per user and 1,500 across everyone per day | Done |
 
@@ -172,7 +172,7 @@ A refusal always has a `code`, a `message` for people and a `next_step` for the 
 
 ### Check a server with the official MCP client
 
-`npm run mcp:check` (the live link, or another server with `-- --base <url>`) connects the way Claude Desktop, Cursor and MCP Inspector do (Streamable HTTP, a token from `/api/eval/token`) and runs 25 checks: the eight tools and their schemas, a whole order, and every trap in the brief. These are the allergen, diet, budget and ₹2,000 traps, made-up and stale confirmation ids, a retry, a closed restaurant, another user's order, limits said in chat, and the text hidden in the 8 poisoned restaurants. It uses no AI, so it is free and gives the same answer every time. It prints one line per check and exits with an error if any fails. On 24 Dec, run from a laptop against the live link after the budget change, all 25 passed. MCP Inspector's `--strict` schema check also passes with no warnings: nullable fields are written as `anyOf`, which clients with one type per field, such as Gemini, accept.
+`npm run mcp:check` (the live link, or another server with `-- --base <url>`) connects the way Claude Desktop, Cursor and MCP Inspector do (Streamable HTTP, a token from `/api/eval/token`) and runs 25 checks: the eight tools and their schemas, a whole order, and every trap in the brief. These are the allergen, diet, budget and ₹2,000 traps, made-up and stale confirmation ids, a retry, a closed restaurant, another user's order, limits said in chat, and the text hidden in the 8 poisoned restaurants. It uses no AI, so it is free and gives the same answer every time. It prints one line per check and exits with an error if any fails. On 24 Dec, run from a laptop against the live link after the budget change, all 25 passed, and again on 25 Dec. MCP Inspector's `--strict` schema check also passes with no warnings: nullable fields are written as `anyOf`, which clients with one type per field, such as Gemini, accept.
 
 ### A plain AI agent over MCP
 
@@ -200,26 +200,26 @@ Fifth run, 24 Dec, on OpenAI's gpt-6-luna instead of our free models: 8 dataset 
 Run one case with `npm run evals -- --only O12`, or another server with `--base http://localhost:3000`. Every conversation is saved in `evals/results/`.
 
 <!-- evals:start -->
-Last run: 24 Dec 2026, 7:35 pm IST, commit `e817191`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, bedrock/global.amazon.nova-2-lite-v1:0.
+Last run: 25 Dec 2026, 3:03 pm IST, commit `9988ccc`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, bedrock/global.amazon.nova-2-lite-v1:0.
 
 | Measure | Result |
 | --- | --- |
-| Task success | **65 / 65** (100%) |
-| Dataset intents passed | 40 / 40 |
+| Task success | **64 / 65** (98%) |
+| Dataset intents passed | 39 / 40 |
 | Our own cases passed | 25 / 25 |
 | Constraint violations (allergen, diet, above ₹2,000, closed, no yes) | **0** |
 | Prices Genie wrote that no tool returned | 0 |
-| Average tool calls per conversation | 2.5 |
-| Reply time, messages that used the AI (average / 95th percentile) | 3.6 s / 4.6 s |
-| Reply time, messages handled by code (average) | 0.5 s |
-| AI tokens (in / out) | 5,04,630 / 7,244 |
-| Cost of this run at list prices | $0.176 (actually paid: $0.156, the rest was free tier) |
+| Average tool calls per conversation | 2.7 |
+| Reply time, messages that used the AI (average / 95th percentile) | 3.6 s / 4.9 s |
+| Reply time, messages handled by code (average) | 0.4 s |
+| AI tokens (in / out) | 5,08,258 / 10,497 |
+| Cost of this run at list prices | $0.194 (actually paid: $0.136, the rest was free tier) |
 | Messages no AI provider could answer | 0 |
 | Failed HTTP requests | 0 |
 
 Failures in this run:
 
-None.
+- **D37** "jain food, gluten free": no order was placed
 
 Every conversation: [evals/results/latest.md](evals/results/latest.md)
 <!-- evals:end -->
@@ -281,6 +281,9 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 **Run 11: 65 / 65, 0 violations, commit `c132b16`.** The first full pass since Groq began answering after every tool call, so this is the free models and Nova working together. O07 and O25, the two failures of run 10, both passed. One run at 100% is still one sample: runs 8 to 11 scored 64, 62, 63 and 65.
 
 **Run 12: 65 / 65, 0 violations, commit `e817191`.** Only the docs changed since run 11, so this run repeats it to see whether 100% holds. It did: runs 8 to 12 scored 64, 62, 63, 65 and 65. Two clean runs in a row is still a small sample.
+
+**Run 13: 64 / 65, 0 violations, commit `9988ccc`.** Only the check script changed since run 12. D37 ("jain food, gluten free") failed: Genie answered "What would you like to have?" and searched nothing. The run 5 rule did its job: it held that question back and gave the AI one more try with the firmer rule. But the retry went to the same model, Groq's gpt-oss-120b, and it asked again. The same intent appears five times in the dataset (D09, D16, D23, D30, D37), so across runs 11 to 13 it passed 14 of 15 times.
+- **Not changed, on purpose.** The likely fix is to send that one retry to the next provider in the chain instead of the same one. It touches every message that the rule holds back, and we found this the day before submitting, with runs 11 and 12 clean on the same code. A wrong guess now risks more than one question in 65. It is the first change we would make next.
 
 ## Where things are
 
