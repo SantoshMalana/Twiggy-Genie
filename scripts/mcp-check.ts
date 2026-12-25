@@ -3,7 +3,8 @@
  * Claude Desktop, Cursor or MCP Inspector connect: Streamable HTTP and a
  * bearer token from POST /api/eval/token.
  *
- *   npm run mcp:check -- --base https://twiggy-genie-mu-ten.vercel.app
+ *   npm run mcp:check                                   (the live link)
+ *   npm run mcp:check -- --base http://localhost:3000   (another server)
  *
  * It runs a whole order and every trap in the brief: allergen, diet, budget,
  * above ₹2,000, made-up and stale confirmation ids, a retry, a closed
@@ -14,9 +15,11 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 import { loadDataset } from "../src/domain/dataset";
 import { looksLikeInstruction } from "../src/domain/untrusted-text";
 
+// Without --base, indexOf gives -1 and argv[0] is node's own path, so look only when --base is there.
+const at = process.argv.indexOf("--base");
 const base = (process.argv.find((arg) => arg.startsWith("--base="))?.slice(7) ??
-  process.argv[process.argv.indexOf("--base") + 1] ??
-  "http://localhost:3000").replace(/\/$/, "");
+  (at >= 0 ? process.argv[at + 1] : undefined) ??
+  "https://twiggy-genie-mu-ten.vercel.app").replace(/\/$/, "");
 if (base.startsWith("--")) throw new Error("Give the server after --base");
 
 const TOOLS = [
