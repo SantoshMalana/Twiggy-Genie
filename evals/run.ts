@@ -30,11 +30,21 @@ class Visitor {
   private cookie = "";
 
   async start(profile: Case["profile"]) {
-    const response = await fetch(`${BASE}/api/auth/guest`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(profile),
-    });
+    // Making a guest changes nothing else, so a dropped connection is simply tried
+    // again. Run 16 lost D24 and D25 to "fetch failed" before they began.
+    let response: Response | undefined;
+    for (let attempt = 1; !response; attempt++) {
+      response = await fetch(`${BASE}/api/auth/guest`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(profile),
+        signal: AbortSignal.timeout(REPLY_TIMEOUT_MS),
+      }).catch((error) => {
+        if (attempt >= 3) throw error;
+        return undefined;
+      });
+      if (!response) await new Promise((resolve) => setTimeout(resolve, 5000 * attempt));
+    }
     if (!response.ok) throw new Error(`Could not start a guest: ${response.status} ${await response.text()}`);
     this.cookie = (response.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
   }
