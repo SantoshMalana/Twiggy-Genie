@@ -6,7 +6,7 @@ Order food from any AI assistant, over MCP. Built for India AI Open 2026, Round 
 
 How it is built, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-**Latest results, against the live link (24 to 26 Dec):** Genie passed 65, 65, 64 and 64 of 65 eval conversations in the last four runs, and the one miss each time now has a code fix (run 14 below). A plain AI agent with only our MCP tools completed 40 of 40 dataset tasks, and the official MCP client passed 25 of 25 checks. Claude Code and Claude Desktop both ordered over our MCP server only after a yes, and Claude Code refused a peanut dish for a user with a peanut allergy ([details](#tried-in-claude-code-and-claude-desktop)). No run broke an allergy, diet, ₹2,000 or "no yes" rule. How we got there, failures included, is in the [eval log](#evals).
+**Latest results, against the live link (24 to 26 Dec):** Genie passed 65, 65, 64, 64 and 64 of 65 eval conversations in the last five runs, with all 40 dataset intents in the latest. Each miss is written up below, with the code change it led to. A plain AI agent with only our MCP tools completed 40 of 40 dataset tasks, and the official MCP client passed 25 of 25 checks. Claude Code and Claude Desktop both ordered over our MCP server only after a yes, and Claude Code refused a peanut dish for a user with a peanut allergy ([details](#tried-in-claude-code-and-claude-desktop)). No run broke an allergy, diet, ₹2,000 or "no yes" rule. How we got there, failures included, is in the [eval log](#evals).
 
 ### Test logins
 
@@ -33,7 +33,7 @@ How it is built, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 | Bonus: voice in and out (English and Hindi), Hinglish, time and weather ideas | Done |
 | Bonus: group orders by shared link | Done |
 | Installable on phones | Done |
-| Evals: 40 dataset intents and 25 of our own, end to end | Done, 14 runs. The last four: 65, 65, 64 and 64 of 65, 0 rule breaks |
+| Evals: 40 dataset intents and 25 of our own, end to end | Done, 15 runs. The last five: 65, 65, 64, 64 and 64 of 65, 0 rule breaks |
 | A plain AI agent over MCP, like the hidden tests (`npm run mcp:agent`) | Done, 5 runs. 40 of 40 on our free models and Nova, 8 of 8 on OpenAI's gpt-6-luna, 0 rule breaks |
 | ARCHITECTURE.md: diagrams, data model, trade-offs | Done |
 | MCP check with the official client (`npm run mcp:check`) | 25 of 25 pass against the live link (24, 25 and 26 Dec), and MCP Inspector lists the eight tools from it |
@@ -200,26 +200,26 @@ Fifth run, 24 Dec, on OpenAI's gpt-6-luna instead of our free models: 8 dataset 
 Run one case with `npm run evals -- --only O12`, or another server with `--base http://localhost:3000`. Every conversation is saved in `evals/results/`.
 
 <!-- evals:start -->
-Last run: 26 Dec 2026, 12:43 pm IST, commit `be12ffc`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, bedrock/global.amazon.nova-2-lite-v1:0.
+Last run: 26 Dec 2026, 3:05 pm IST, commit `b78488b`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, bedrock/global.amazon.nova-2-lite-v1:0.
 
 | Measure | Result |
 | --- | --- |
 | Task success | **64 / 65** (98%) |
-| Dataset intents passed | 39 / 40 |
-| Our own cases passed | 25 / 25 |
+| Dataset intents passed | 40 / 40 |
+| Our own cases passed | 24 / 25 |
 | Constraint violations (allergen, diet, above ₹2,000, closed, no yes) | **0** |
 | Prices Genie wrote that no tool returned | 0 |
-| Average tool calls per conversation | 2.5 |
-| Reply time, messages that used the AI (average / 95th percentile) | 3.1 s / 3.9 s |
+| Average tool calls per conversation | 2.7 |
+| Reply time, messages that used the AI (average / 95th percentile) | 3.2 s / 4.8 s |
 | Reply time, messages handled by code (average) | 0.3 s |
-| AI tokens (in / out) | 4,77,931 / 9,640 |
-| Cost of this run at list prices | $0.181 (actually paid: $0.126, the rest was free tier) |
+| AI tokens (in / out) | 4,98,307 / 9,363 |
+| Cost of this run at list prices | $0.204 (actually paid: $0.123, the rest was free tier) |
 | Messages no AI provider could answer | 0 |
 | Failed HTTP requests | 0 |
 
 Failures in this run:
 
-- **D30** "jain food, gluten free": no order was placed
+- **O19** "Dosa Junction 7 ka menu dikhao": get_menu was refused
 
 Every conversation: [evals/results/latest.md](evals/results/latest.md)
 <!-- evals:end -->
@@ -291,6 +291,9 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 - **Changed, second try.** A message that asks for food only by its limits, with no dish or cuisine named, gives code everything it needs. Examples are "jain food, gluten free" and "something spicy under 300 that arrives in 30 minutes". Code reads the diet, allergies, price, time and spice from the message (`limitsOnly` in `src/agent/understand.ts`). If the AI still asks, code searches with those limits itself, adds the best dish and shows the bill, and the AI's question is not shown. If nothing fits, the question is shown. It does not fire for swaps, or when the message names a dish ("paneer tikka please") or asks for nothing in particular ("something nice", "I'm hungry").
 - **Checked against every past run first.** We replayed both rules over the saved conversations of all 14 eval runs. The second rule would have fired on 23 turns, and all 23 had failed, run 13's D37 among them. Neither rule fired on a case where a question was the expected answer. Tests replay today's three live replies, and others check that a question stays when the message names a dish or nothing fits.
 - **The eval runner no longer waits forever.** The run after this one was stopped by hand when a reply did not come back. Each reply now gets 90 s, since the chat route stops at 60 s. After that the turn counts as a failed request and the run goes on.
+
+**Run 15: 64 / 65, 0 violations, commit `b78488b`.** All 40 dataset intents passed, all five "jain food, gluten free" among them. O19 ("Dosa Junction 7 ka menu dikhao") failed. Qwen called `get_menu` with "7" instead of the name or R007, got RESTAURANT_NOT_FOUND, searched for "Dosa", and then told the user the restaurant did not exist. That was wrong: Dosa Junction 7 is open in Bengaluru.
+- **Changed.** `get_menu` now also reads "7", "r7" or "007" as R007, but only in the user's own city, the same rule a name follows. The full id still works from anywhere. A test covers both.
 
 ## Where things are
 
