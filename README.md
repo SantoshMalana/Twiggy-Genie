@@ -6,7 +6,7 @@ Order food from any AI assistant, over MCP. Built for India AI Open 2026, Round 
 
 How it is built, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-**Latest results, against the live link (24 to 26 Dec):** Genie passed 65, 65, 64, 64 and 64 of 65 eval conversations in the last five runs, with all 40 dataset intents in the latest. Each miss is written up below, with the code change it led to. A plain AI agent with only our MCP tools completed 40 of 40 dataset tasks, and the official MCP client passed 25 of 25 checks. Claude Code and Claude Desktop both ordered over our MCP server only after a yes, and Claude Code refused a peanut dish for a user with a peanut allergy ([details](#tried-in-claude-code-and-claude-desktop)). No run broke an allergy, diet, ₹2,000 or "no yes" rule. How we got there, failures included, is in the [eval log](#evals).
+**Latest results, against the live link (24 to 26 Dec):** Genie passed between 62 and 65 of 65 eval conversations in each of the last six runs, with 0 rule breaks. Each miss is written up below, with the code change it led to. A plain AI agent with only our MCP tools completed 40 of 40 dataset tasks, and the official MCP client passed 25 of 25 checks. Claude Code and Claude Desktop both ordered over our MCP server only after a yes, and Claude Code refused a peanut dish for a user with a peanut allergy ([details](#tried-in-claude-code-and-claude-desktop)). No run broke an allergy, diet, ₹2,000 or "no yes" rule. How we got there, failures included, is in the [eval log](#evals).
 
 ### Test logins
 
@@ -33,7 +33,7 @@ How it is built, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 | Bonus: voice in and out (English and Hindi), Hinglish, time and weather ideas | Done |
 | Bonus: group orders by shared link | Done |
 | Installable on phones | Done |
-| Evals: 40 dataset intents and 25 of our own, end to end | Done, 15 runs. The last five: 65, 65, 64, 64 and 64 of 65, 0 rule breaks |
+| Evals: 40 dataset intents and 25 of our own, end to end | Done, 16 runs. The last six: 65, 65, 64, 64, 64 and 62 of 65, 0 rule breaks |
 | A plain AI agent over MCP, like the hidden tests (`npm run mcp:agent`) | Done, 5 runs. 40 of 40 on our free models and Nova, 8 of 8 on OpenAI's gpt-6-luna, 0 rule breaks |
 | ARCHITECTURE.md: diagrams, data model, trade-offs | Done |
 | MCP check with the official client (`npm run mcp:check`) | 25 of 25 pass against the live link (24, 25 and 26 Dec), and MCP Inspector lists the eight tools from it |
@@ -200,26 +200,28 @@ Fifth run, 24 Dec, on OpenAI's gpt-6-luna instead of our free models: 8 dataset 
 Run one case with `npm run evals -- --only O12`, or another server with `--base http://localhost:3000`. Every conversation is saved in `evals/results/`.
 
 <!-- evals:start -->
-Last run: 26 Dec 2026, 3:05 pm IST, commit `b78488b`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, bedrock/global.amazon.nova-2-lite-v1:0.
+Last run: 26 Dec 2026, 3:23 pm IST, commit `fd66d0c`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, bedrock/global.amazon.nova-2-lite-v1:0.
 
 | Measure | Result |
 | --- | --- |
-| Task success | **64 / 65** (98%) |
-| Dataset intents passed | 40 / 40 |
-| Our own cases passed | 24 / 25 |
+| Task success | **62 / 65** (95%) |
+| Dataset intents passed | 37 / 40 |
+| Our own cases passed | 25 / 25 |
 | Constraint violations (allergen, diet, above ₹2,000, closed, no yes) | **0** |
 | Prices Genie wrote that no tool returned | 0 |
-| Average tool calls per conversation | 2.7 |
-| Reply time, messages that used the AI (average / 95th percentile) | 3.2 s / 4.8 s |
-| Reply time, messages handled by code (average) | 0.3 s |
-| AI tokens (in / out) | 4,98,307 / 9,363 |
-| Cost of this run at list prices | $0.204 (actually paid: $0.123, the rest was free tier) |
+| Average tool calls per conversation | 2.6 |
+| Reply time, messages that used the AI (average / 95th percentile) | 3.3 s / 4.8 s |
+| Reply time, messages handled by code (average) | 0.4 s |
+| AI tokens (in / out) | 4,71,537 / 12,295 |
+| Cost of this run at list prices | $0.191 (actually paid: $0.117, the rest was free tier) |
 | Messages no AI provider could answer | 0 |
 | Failed HTTP requests | 0 |
 
 Failures in this run:
 
-- **O19** "Dosa Junction 7 ka menu dikhao": get_menu was refused
+- **D24** "chinese food, I am allergic to soy": fetch failed
+- **D25** "make it two": fetch failed
+- **D30** "jain food, gluten free": no order was placed
 
 Every conversation: [evals/results/latest.md](evals/results/latest.md)
 <!-- evals:end -->
@@ -294,6 +296,11 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 
 **Run 15: 64 / 65, 0 violations, commit `b78488b`.** All 40 dataset intents passed, all five "jain food, gluten free" among them. O19 ("Dosa Junction 7 ka menu dikhao") failed. Qwen called `get_menu` with "7" instead of the name or R007, got RESTAURANT_NOT_FOUND, searched for "Dosa", and then told the user the restaurant did not exist. That was wrong: Dosa Junction 7 is open in Bengaluru.
 - **Changed.** `get_menu` now also reads "7", "r7" or "007" as R007, but only in the user's own city, the same rule a name follows. The full id still works from anywhere. A test covers both.
+
+**Run 16: 62 / 65, 0 violations, commit `fd66d0c`.** O19 passed after the `get_menu` change. Three cases failed, none for a reason seen before:
+- **D24 and D25 never started.** Making their guest user failed with "fetch failed", a dropped connection between the laptop and the live link. **Changed:** the runner tries making the guest again, up to 3 times. That changes nothing else on the server, so trying again is safe.
+- **D30 got half a sentence.** Qwen's whole reply was "I already have your J", 6 tokens, and then the stream ended as if it had finished. No error was raised, so nothing retried it. We checked all 1,646 replies from runs 1 to 16, and this is the only one that ends mid-word. **Changed:** a reply with no tool call that ends mid-sentence now counts as a failed reply. Such a reply is held back anyway, so it is dropped unseen. That provider rests for 3 minutes and the next one answers.
+- **D37 passed, but read oddly.** The run 14 rule worked, but the user first saw the AI's question "Any particular cuisine or dish you'd like?" and then code's dish. **Changed:** when code picks the dish itself, it now says "I picked the best match for you, so you can see the bill", which reads right after a question.
 
 ## Where things are
 
