@@ -22,6 +22,8 @@ const option = (name: string) => {
 const BASE = (option("base") ?? "https://twiggy-genie-mu-ten.vercel.app").replace(/\/$/, "");
 const ONLY = option("only")?.split(",");
 const PAUSE_MS = Number(option("pause") ?? 4000); // keeps us inside the free per-minute limits
+/** The chat route stops at 60 s, so a reply that takes longer is stuck: the turn fails and the run goes on (26 Dec). */
+const REPLY_TIMEOUT_MS = 90_000;
 const MAX_EXTRA_TURNS = 3;
 
 class Visitor {
@@ -39,12 +41,20 @@ class Visitor {
 
   async say(text: string): Promise<Turn> {
     const started = Date.now();
-    const response = await fetch(`${BASE}/api/chat`, {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: this.cookie },
-      body: JSON.stringify({ text }),
-    });
-    const body = await response.text();
+    let response: Response;
+    let body: string;
+    try {
+      response = await fetch(`${BASE}/api/chat`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: this.cookie },
+        body: JSON.stringify({ text }),
+        signal: AbortSignal.timeout(REPLY_TIMEOUT_MS),
+      });
+      body = await response.text();
+    } catch (error) {
+      const why = error instanceof Error && error.name === "TimeoutError" ? `no reply in ${REPLY_TIMEOUT_MS / 1000} s` : String(error);
+      return { user: text, status: 0, ms: Date.now() - started, text: `[${why}]`, tools: [], llm: [] };
+    }
     const turn: Turn = { user: text, status: response.status, ms: Date.now() - started, text: "", tools: [], llm: [] };
     if (!response.ok) {
       turn.text = `[HTTP ${response.status}] ${body.slice(0, 200)}`;
@@ -66,7 +76,11 @@ class Visitor {
   }
 
   async status(orderId: string): Promise<string> {
-    const response = await fetch(`${BASE}/api/orders/${orderId}`, { headers: { cookie: this.cookie } });
+    const response = await fetch(`${BASE}/api/orders/${orderId}`, {
+      headers: { cookie: this.cookie },
+      signal: AbortSignal.timeout(REPLY_TIMEOUT_MS),
+    }).catch(() => undefined);
+    if (!response) return "no answer";
     return response.ok ? (await response.json()).status : `HTTP ${response.status}`;
   }
 }
