@@ -250,6 +250,10 @@ async function similarRestaurants(ctx: Ctx, city: string, query: string) {
 export async function getMenu(ctx: Ctx, input: z.output<typeof menuInput>) {
   const profile = await getProfile(ctx.db, ctx.userId);
   // AI models often pass the name they were given instead of the id, so both work.
+  // Some drop the letter or the zeros: "7" or "r7" for R007 (run 15, O19, where the
+  // AI then told the user the restaurant did not exist). Those only count in the
+  // user's own city, like a name.
+  const number = /^r?0*(\d{1,3})$/i.exec(input.restaurant_id)?.[1];
   const [restaurant] = await ctx.db
     .select()
     .from(restaurants)
@@ -257,6 +261,7 @@ export async function getMenu(ctx: Ctx, input: z.output<typeof menuInput>) {
       or(
         eq(restaurants.id, input.restaurant_id.toUpperCase()),
         and(eq(sql`lower(${restaurants.name})`, input.restaurant_id.toLowerCase()), eq(restaurants.city, profile.city)),
+        number ? and(eq(restaurants.id, `R${number.padStart(3, "0")}`), eq(restaurants.city, profile.city)) : undefined,
       ),
     )
     .orderBy(asc(restaurants.id))

@@ -132,6 +132,17 @@ describe("menu", () => {
     expect((await refusal(getMenu(ctx, { restaurant_id: "Dosa Junction" }))).code).toBe("RESTAURANT_NOT_FOUND");
   });
 
+  test("an id without its letter or zeros works too, but only in the user's city (run 15, O19)", async () => {
+    const ctx = await newUser(db);
+    for (const id of ["7", "r7", "R07", "007"]) {
+      expect((await getMenu(ctx, { restaurant_id: id })).restaurant.restaurant_id, id).toBe("R007");
+    }
+    const elsewhere = await newUser(db, { city: "Mumbai" });
+    expect((await refusal(getMenu(elsewhere, { restaurant_id: "7" }))).code).toBe("RESTAURANT_NOT_FOUND");
+    // The full id still works from anywhere, as before.
+    expect((await getMenu(elsewhere, { restaurant_id: "R007" })).restaurant.restaurant_id).toBe("R007");
+  });
+
   test("an unknown restaurant is refused", async () => {
     const ctx = await newUser(db);
     expect((await refusal(getMenu(ctx, { restaurant_id: "R999" }))).code).toBe("RESTAURANT_NOT_FOUND");

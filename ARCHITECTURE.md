@@ -257,7 +257,7 @@ The host taps "Order with friends" on their bill and shares a link (`/g/<code>`)
 
 `npm run mcp:agent` checks the MCP server the way the hidden tests will: a plain AI with only our eight tools and one sentence of instructions, no Genie prompt and no Genie code rules, orders the dataset intents for the same pretend user, and the same grader checks the orders. It counts rule breaks the server let through apart from orders the agent placed without asking, because over MCP the server can demand a fresh preview but cannot know whether a person said yes.
 
-The 327 tests in `tests/` need no AI and run on every push in GitHub Actions, including the ones that send requests at the same moment to a real Postgres.
+The 328 tests in `tests/` need no AI and run on every push in GitHub Actions, including the ones that send requests at the same moment to a real Postgres.
 
 ## Running it until 31 January
 
