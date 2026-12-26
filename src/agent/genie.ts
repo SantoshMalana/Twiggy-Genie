@@ -194,6 +194,14 @@ class Reply {
     const only = cart.items?.length === 1 ? (cart.items[0].dish_id as string) : undefined;
     const swapIn = lastChange < 0 && only && asksToSwap(text) ? dishOffered(steps, OFFERS_TO_SWAP, SWAP_DECLINED) : undefined;
     if (swapIn && only && swapIn !== only) return this.swapOffered(swapIn, only, text);
+    // The AI searched with the message's hints, then asked anyway ("anything
+    // specific you'd like?") without naming a dish. The message already said what
+    // to get, so code takes the first dish of that search, which is sorted best
+    // first, and shows the bill. The bill still waits for a yes.
+    // Live failures D37 (run 13) and D30 (run 14), "jain food, gluten free".
+    const best =
+      lastChange < 0 && saysWhatToGet(text) && !asksToSwap(text) && asksInsteadOfActing(finalText(steps)) ? firstFound(steps) : undefined;
+    if (best) return this.addOffered(best, text);
     // The AI offered to place an order but showed no bill. A "yes" must always
     // answer a bill, so code shows the cart's bill now.
     const offered = OFFERS_TO_ORDER.test(finalText(steps));
@@ -347,6 +355,20 @@ function dishOffered(steps: StepResult<ToolSet>[], offers: RegExp, declined = OF
     .filter(({ at }) => at >= 0)
     .sort((a, b) => a.at - b.at || b.dish.name.length - a.dish.name.length || Number(b.here) - Number(a.here) || a.order - b.order);
   return found[0]?.dish.dish_id;
+}
+
+/**
+ * The best dish of this turn's last search: search sorts best first and only
+ * returns dishes the user's limits allow. Undefined after a menu lookup (the user
+ * named a restaurant) or when any search failed or came back empty, because then
+ * a question may be the right answer.
+ */
+function firstFound(steps: StepResult<ToolSet>[]): string | undefined {
+  const lookups = steps.flatMap(resultsOf).filter(({ name }) => name === "search_restaurants" || name === "get_menu");
+  if (lookups.length === 0 || lookups.some(({ name }) => name === "get_menu")) return undefined;
+  if (lookups.some(({ answer }) => !answer.ok || (answer.restaurants ?? []).length === 0)) return undefined;
+  const places = lookups.at(-1)!.answer.restaurants as { dishes: { dish_id: string }[] }[];
+  return places[0]?.dishes[0]?.dish_id;
 }
 
 function plain(text: string): string {

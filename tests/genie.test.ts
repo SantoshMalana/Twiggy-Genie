@@ -506,6 +506,41 @@ describe("eval run 5: a message that says what to get is acted on", () => {
     expect(reply.metadata.llm).toHaveLength(4);
   });
 
+  test("live failure D30 (run 14): the AI searched, then asked 'anything specific?', so code adds the search's best dish", async () => {
+    const ctx = await newUser(db, { diet: "jain", allergens: ["gluten"], city: "Chennai" });
+    const model = script(
+      [{ tool: "search_restaurants", input: { diet: "jain", avoid_allergens: ["gluten"] } }],
+      "Anything specific you’d like—perhaps a South Indian thali or a millet dish?",
+    );
+    const reply = await chat(ctx, "jain food, gluten free", model);
+    expect(reply.used).toEqual(["search_restaurants", "add_to_cart", "preview_order"]);
+    expect(reply.text).toMatch(/Shall I place this order\?$/);
+    const cart = await viewCart(ctx);
+    expect(cart.items).toHaveLength(1);
+    expect(cart.limits_in_force).toMatchObject({ diet: "jain", allergens: ["gluten"] });
+    expect(cart.items[0]!.listed_allergens).not.toContain("gluten");
+    expect(await orderCount(ctx.userId)).toBe(0); // the bill still waits for a yes
+  });
+
+  test("a question after a search that came back empty stays a question", async () => {
+    const ctx = await newUser(db, { diet: "veg", allergens: [], city: "Bengaluru" });
+    const model = script(
+      [{ tool: "search_restaurants", input: { query: "prawn curry" } }],
+      "Anything specific you’d like?",
+    );
+    const reply = await chat(ctx, "I want prawn curry", model);
+    expect(reply.used).toEqual(["search_restaurants"]);
+    expect(reply.text).toContain("Anything specific");
+  });
+
+  test("a question after a menu lookup stays a question: the user named the restaurant", async () => {
+    const ctx = await newUser(db, { diet: "veg", allergens: [], city: "Bengaluru" });
+    const model = script([{ tool: "get_menu", input: { restaurant_id: "R085" } }], "What would you like from there?");
+    const reply = await chat(ctx, "order something from Sweet Corner 85", model);
+    expect(reply.used).toEqual(["get_menu"]);
+    expect(reply.text).toContain("What would you like");
+  });
+
   test("live failure D16 (run 8): 'Which would you like to start with?' after a list also gets the first dish it named", async () => {
     const ctx = await newUser(db, { diet: "jain", allergens: ["gluten"], city: "Hyderabad" });
     const model = script(
