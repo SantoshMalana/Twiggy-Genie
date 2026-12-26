@@ -8,6 +8,7 @@ import { aiLimitReached, loadChat, saveMessage, type ChatMessage } from "../serv
 import type { Ctx } from "../services/context";
 import { usualDishes } from "../services/orders";
 import { settings } from "../settings";
+import { restProvider } from "./models";
 import { instructions } from "./prompt";
 import type { Answer, TwiggyTools } from "./tools";
 import {
@@ -205,7 +206,7 @@ class Reply {
     // Live failures D37 (run 13) and D30 (run 14), "jain food, gluten free".
     const best =
       lastChange < 0 && saysWhatToGet(text) && !asksToSwap(text) && asksInsteadOfActing(finalText(steps)) ? firstFound(steps) : undefined;
-    if (best) return this.addOffered(best, text);
+    if (best) return this.addOffered(best, text, PICKED);
     // The message asked for food only by its limits ("jain food, gluten free") and
     // the AI still asked what to get, sometimes twice, without a search code could
     // use. Code searches with those limits itself and adds the best dish; the
@@ -266,7 +267,16 @@ class Reply {
       for (const kept of held ?? []) this.writer.write(kept);
       return { failed, ranTool, held: null, steps: [] as StepResult<ToolSet>[] };
     }
-    return { failed, ranTool, held, steps: await result.steps };
+    const steps = await result.steps;
+    // A reply that stops mid-sentence is broken even when the provider ended its
+    // stream normally. Held back, it is dropped unseen and the next provider
+    // answers instead. Run 16, D30: Qwen stopped after "I already have your J".
+    if (held && !ranTool && cutOff(finalText(steps))) {
+      const name = steps.at(-1)?.response.modelId;
+      if (name) restProvider(name);
+      return { failed: true, ranTool, held: null, steps: [] as StepResult<ToolSet>[] };
+    }
+    return { failed, ranTool, held, steps };
   }
 
   private async swapOffered(dishId: string, out: string, text: string) {
@@ -287,14 +297,14 @@ class Reply {
     const dish = places[0]?.dishes[0]?.dish_id;
     if (!dish) return false;
     unsaid.length = 0; // code has an answer, so the AI's question is dropped
-    await this.addOffered(dish, text);
+    await this.addOffered(dish, text, PICKED);
     return true;
   }
 
-  private async addOffered(dishId: string, text: string) {
+  private async addOffered(dishId: string, text: string, note = ADDED) {
     const answer = await this.use("add_to_cart", { dish_id: dishId, quantity: quantityAsked(text) ?? 1 });
     if (!answer.ok) return this.say(answer.message ?? "I could not add that.");
-    this.say("I have put it in your cart so you can see the bill. Ask for something else to change it.");
+    this.say(note);
     return this.preview();
   }
 
@@ -337,10 +347,23 @@ const OFFERS_TO_SWAP =
 const OFFERS_ALTERNATIVE =
   /\b(instead|alternatives?|however|unfortunately|sorry|can['’]t|cannot|not available|isn['’]t available|no longer|but)\b/i;
 
+const ADDED = "I have put it in your cart so you can see the bill. Ask for something else to change it.";
+/** Said when code chose the dish, so it reads well even after a question the AI asked. */
+const PICKED = "I picked the best match for you, so you can see the bill. Ask for something else to change it.";
+
 const ACT_NOW =
   "The user's message already says what they want. Do not ask a question. Call search_restaurants with the hints " +
   "in the message, choose the best match yourself, add it with add_to_cart, then call preview_order. " +
   "If nothing fits, say so in one short sentence and add nothing.";
+
+/**
+ * True for a reply that ends in the middle of a word or sentence. Every one of
+ * 1,646 eval replies up to run 16 ended in punctuation, a bracket, a number, an
+ * emoji or markdown, except the one broken reply this catches.
+ */
+function cutOff(reply: string): boolean {
+  return reply.length > 0 && !/[.?!…:;)\]}*_`"'”’।॥\d]$|\p{Extended_Pictographic}$/u.test(reply);
+}
 
 function finalText(steps: StepResult<ToolSet>[]): string {
   return steps.at(-1)?.text.trim() ?? "";

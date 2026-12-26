@@ -588,6 +588,37 @@ describe("eval run 5: a message that says what to get is acted on", () => {
     expect((await viewCart(ctx)).items ?? []).toHaveLength(0);
   });
 
+  test("run 16, D30: a reply that stops mid-sentence is dropped unseen and the next try answers", async () => {
+    const ctx = await newUser(db, { diet: "veg", allergens: [], city: "Bengaluru" });
+    const model = script("I already have your J", "Hi! Tell me a dish, a cuisine or a budget, and I will find something.");
+    const reply = await chat(ctx, "hello", model);
+    expect(model.doStreamCalls).toHaveLength(2);
+    expect(reply.text).not.toContain("your J");
+    expect(reply.text).toBe("Hi! Tell me a dish, a cuisine or a budget, and I will find something.");
+  });
+
+  test("a reply that ends properly is not retried, even without a full stop", async () => {
+    const ctx = await newUser(db, { diet: "veg", allergens: [], city: "Bengaluru" });
+    for (const ending of ["Here is the best one: **Masala Dosa**", "Try Idli Sambar (Large)", "Enjoy your meal 😊", "It costs ₹272"]) {
+      const model = script(ending);
+      expect((await chat(ctx, "hello", model)).text).toBe(ending);
+      expect(model.doStreamCalls).toHaveLength(1);
+    }
+  });
+
+  test("when code picks the dish after the AI asked anyway, it says so plainly", async () => {
+    const ctx = await newUser(db, { diet: "jain", allergens: ["gluten"], city: "Bengaluru" });
+    const model = script(
+      "What would you like?",
+      [{ tool: "search_restaurants", input: { diet: "jain", avoid_allergens: ["gluten"] } }],
+      "Any particular cuisine or dish you’d like?",
+    );
+    const reply = await chat(ctx, "jain food, gluten free", model);
+    expect(reply.used).toEqual(["search_restaurants", "add_to_cart", "preview_order"]);
+    expect(reply.text).toContain("I picked the best match for you");
+    expect(reply.text).toMatch(/Shall I place this order\?$/);
+  });
+
   test("live failure D16 (run 8): 'Which would you like to start with?' after a list also gets the first dish it named", async () => {
     const ctx = await newUser(db, { diet: "jain", allergens: ["gluten"], city: "Hyderabad" });
     const model = script(

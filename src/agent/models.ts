@@ -17,6 +17,16 @@ export class NoModelAvailable extends Error {}
 const resting = new Map<string, number>();
 
 /**
+ * Rests a provider whose reply came back broken although its stream ended
+ * normally, such as a reply that stops mid-sentence (run 16, D30). The next
+ * try then goes to the next provider in the chain.
+ */
+export function restProvider(name: string, ms: number = settings.agent.restMs) {
+  resting.set(name, Date.now() + ms);
+  logEvent({ kind: "llm", name, result: "CUT_OFF", ms: 0 });
+}
+
+/**
  * Looks like one model to the AI SDK, but tries several providers in order.
  *
  * The SDK asks for a new stream before every step of a reply. So a switch can
