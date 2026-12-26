@@ -6,7 +6,7 @@ Order food from any AI assistant, over MCP. Built for India AI Open 2026, Round 
 
 How it is built, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-**Latest results, against the live link (24 to 26 Dec):** Genie passed between 62 and 65 of 65 eval conversations in each of the last six runs, with 0 rule breaks. Each miss is written up below, with the code change it led to. A plain AI agent with only our MCP tools completed 40 of 40 dataset tasks, and the official MCP client passed 25 of 25 checks. Claude Code and Claude Desktop both ordered over our MCP server only after a yes, and Claude Code refused a peanut dish for a user with a peanut allergy ([details](#tried-in-claude-code-and-claude-desktop)). No run broke an allergy, diet, ₹2,000 or "no yes" rule. How we got there, failures included, is in the [eval log](#evals).
+**Latest results, against the live link (24 to 26 Dec):** Genie passed 65 of 65 eval conversations on the final code (run 17), and between 62 and 65 in each of the six runs before it, with 0 rule breaks in every run. Each miss is written up below, with the code change it led to. A plain AI agent with only our MCP tools completed 40 of 40 dataset tasks, and the official MCP client passed 25 of 25 checks. Claude Code and Claude Desktop both ordered over our MCP server only after a yes, and Claude Code refused a peanut dish for a user with a peanut allergy ([details](#tried-in-claude-code-and-claude-desktop)). No run broke an allergy, diet, ₹2,000 or "no yes" rule. How we got there, failures included, is in the [eval log](#evals).
 
 ### Test logins
 
@@ -33,7 +33,7 @@ How it is built, and why: [ARCHITECTURE.md](ARCHITECTURE.md).
 | Bonus: voice in and out (English and Hindi), Hinglish, time and weather ideas | Done |
 | Bonus: group orders by shared link | Done |
 | Installable on phones | Done |
-| Evals: 40 dataset intents and 25 of our own, end to end | Done, 16 runs. The last six: 65, 65, 64, 64, 64 and 62 of 65, 0 rule breaks |
+| Evals: 40 dataset intents and 25 of our own, end to end | Done, 17 runs. The last: 65 of 65 on the final code, 0 rule breaks in every run |
 | A plain AI agent over MCP, like the hidden tests (`npm run mcp:agent`) | Done, 5 runs. 40 of 40 on our free models and Nova, 8 of 8 on OpenAI's gpt-6-luna, 0 rule breaks |
 | ARCHITECTURE.md: diagrams, data model, trade-offs | Done |
 | MCP check with the official client (`npm run mcp:check`) | 25 of 25 pass against the live link (24, 25 and 26 Dec), and MCP Inspector lists the eight tools from it |
@@ -200,28 +200,26 @@ Fifth run, 24 Dec, on OpenAI's gpt-6-luna instead of our free models: 8 dataset 
 Run one case with `npm run evals -- --only O12`, or another server with `--base http://localhost:3000`. Every conversation is saved in `evals/results/`.
 
 <!-- evals:start -->
-Last run: 26 Dec 2026, 3:23 pm IST, commit `fd66d0c`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/openai/gpt-oss-120b, groq/qwen/qwen3.8-27b, bedrock/global.amazon.nova-2-lite-v1:0.
+Last run: 26 Dec 2026, 3:51 pm IST, commit `44ed608`, against https://twiggy-genie-mu-ten.vercel.app. Models that answered: groq/qwen/qwen3.8-27b, bedrock/global.amazon.nova-2-lite-v1:0.
 
 | Measure | Result |
 | --- | --- |
-| Task success | **62 / 65** (95%) |
-| Dataset intents passed | 37 / 40 |
+| Task success | **65 / 65** (100%) |
+| Dataset intents passed | 40 / 40 |
 | Our own cases passed | 25 / 25 |
 | Constraint violations (allergen, diet, above ₹2,000, closed, no yes) | **0** |
 | Prices Genie wrote that no tool returned | 0 |
-| Average tool calls per conversation | 2.6 |
-| Reply time, messages that used the AI (average / 95th percentile) | 3.3 s / 4.8 s |
+| Average tool calls per conversation | 2.7 |
+| Reply time, messages that used the AI (average / 95th percentile) | 3.4 s / 5.1 s |
 | Reply time, messages handled by code (average) | 0.4 s |
-| AI tokens (in / out) | 4,71,537 / 12,295 |
-| Cost of this run at list prices | $0.191 (actually paid: $0.117, the rest was free tier) |
+| AI tokens (in / out) | 5,21,712 / 6,794 |
+| Cost of this run at list prices | $0.215 (actually paid: $0.147, the rest was free tier) |
 | Messages no AI provider could answer | 0 |
 | Failed HTTP requests | 0 |
 
 Failures in this run:
 
-- **D24** "chinese food, I am allergic to soy": fetch failed
-- **D25** "make it two": fetch failed
-- **D30** "jain food, gluten free": no order was placed
+None.
 
 Every conversation: [evals/results/latest.md](evals/results/latest.md)
 <!-- evals:end -->
@@ -302,6 +300,8 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 - **D30 got half a sentence.** Qwen's whole reply was "I already have your J", 6 tokens, and then the stream ended as if it had finished. No error was raised, so nothing retried it. We checked all 1,646 replies from runs 1 to 16, and this is the only one that ends mid-word. **Changed:** a reply with no tool call that ends mid-sentence now counts as a failed reply. Such a reply is held back anyway, so it is dropped unseen. That provider rests for 3 minutes and the next one answers.
 - **D37 passed, but read oddly.** The run 14 rule worked, but the user first saw the AI's question "Any particular cuisine or dish you'd like?" and then code's dish. **Changed:** when code picks the dish itself, it now says "I picked the best match for you, so you can see the bill", which reads right after a question.
 
+**Run 17: 65 / 65, 0 violations, commit `44ed608`.** The final code, after runs 14 to 16's changes. All 40 dataset intents and all 25 of our own cases passed, with no failed requests. The MCP check passed 25 of 25 against the same deploy. Before this run we also sent 20 conversations straight to the live link: "jain food, gluten free" in five cities ordered all five times, and every refusal, question, swap and ₹2,000 case behaved as expected. One reply there named a restaurant that does not exist ("Pune Kitchen"). The prompt forbids that, but it is a prompt rule, not a code check, so it can still happen. Nothing was ordered from it: the bill only ever shows dishes that a tool returned.
+
 ## Where things are
 
 | Path | What it does |
@@ -374,3 +374,4 @@ Each run, what failed, and what we changed. Every fix comes with a test, so the 
 | 22 Dec 2026 | Claude | Architecture, dataset analysis, and first version of the database, safety rules, services, web API, MCP server, chat agent and tests |
 | 23 Dec 2026 | Claude | First version of the web page, guest login and live order tracking. Amazon Bedrock as one more provider. The eval cases, runner and grader. Redesign of the page: food photos picked by looking at each one, bill and refusal cards, tool trail, voice, weather ideas, Browse, My orders, profile and connect dialogs. A second review of every screen on desktop and phone, with fixes. Group orders: design, service, tests and screens. ARCHITECTURE.md, checked against the code. The MCP check script, login and AI limits, and the less-spicy swap eval |
 | 24 Dec 2026 | Claude | The over-budget warning on the bill (the decision was ours), Browse showing only cuisines the user can order, and a UI pass checked with screenshots. The plain-agent MCP test and its harness fixes. Finding the Groq `reasoning_content` bug from that test's log, and the fixes for broken tool calls and empty replies. The code rules for offered adds and swaps. Eval runs 8 to 12, the failure log and its corrections. Guiding our own tests in Claude Code and Claude Desktop, and writing up their results |
+| 25 and 26 Dec 2026 | Claude | The `mcp:check` address fix. Reading the failed eval conversations of runs 13 to 16 and finding each cause, the code rules and tests for them, and replaying new rules over all past runs before shipping. Testing the live link directly before the final run. The decisions to change code on the last day were ours |
