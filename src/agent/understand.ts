@@ -151,3 +151,74 @@ const MILDER =
 export function wantsMilder(text: string): boolean {
   return MILDER.test(text);
 }
+
+// ---------- A message made only of limits ----------
+
+/** What code can search for by itself, without the AI. */
+export interface LimitSearch {
+  diet?: "veg" | "jain" | "eggetarian";
+  avoid_allergens?: string[];
+  max_price?: number;
+  max_eta_minutes?: number;
+  min_spice?: number;
+  max_spice?: number;
+}
+
+const ALLERGEN_WORDS: Record<string, string> = {
+  gluten: "gluten", wheat: "gluten", dairy: "dairy", milk: "dairy", lactose: "dairy",
+  peanut: "peanut", peanuts: "peanut", nut: "tree_nut", nuts: "tree_nut", soy: "soy", soya: "soy",
+  egg: "egg", eggs: "egg", shellfish: "shellfish", prawn: "shellfish", prawns: "shellfish", seafood: "shellfish",
+};
+const ALLERGEN = Object.keys(ALLERGEN_WORDS).join("|");
+const AVOIDS = [
+  new RegExp(String.raw`\b(${ALLERGEN})[\s-]*free\b`, "gi"),
+  new RegExp(String.raw`\b(?:no|without|avoid|allergic to|allergy to)\s+(?:any\s+)?(${ALLERGEN})\b`, "gi"),
+  new RegExp(String.raw`\b(${ALLERGEN})\s+allergy\b`, "gi"),
+];
+const PRICE = /(?:\b(?:under|below|within|less than|upto|up to|max)\s*(?:rs\.?|₹)?\s*|₹\s*)(\d{2,5})\b|\b(\d{2,5})\s*(?:ke andar|se kam|ke neeche)\b/gi;
+const ETA = /\b(\d{1,3})\s*(?:minutes?|mins?)\b/gi;
+const MILD_WORDS = /\b(mild|not spicy|not too spicy|less spicy|kam teekha|zyada teekha nahi|teekha nahi)\b/gi;
+const SPICY_WORDS = /\b(spicy|teekha|hot)\b/gi;
+const DIET_WORDS = /\b(jain|vegetarian|veg|vegan|eggetarian)\b/gi;
+/** Words that ask for food without naming a dish, a cuisine or anything code cannot search for. */
+const NOTHING_TO_SEARCH = new Set([
+  "food", "something", "anything", "kuch", "khana", "please", "pls", "order", "me", "get", "i", "im", "i'm", "want",
+  "would", "like", "need", "a", "an", "some", "for", "my", "the", "that", "which", "arrives", "arrive", "delivered",
+  "in", "and", "to", "it", "is", "am", "give", "chahiye", "lunch", "dinner", "breakfast", "meal", "light", "rs", "₹",
+  "can", "you", "with", "only", "just", "also", "but", "fast", "quick", "today", "now",
+]);
+
+/**
+ * "jain food, gluten free" or "something spicy under 300 that arrives in 30
+ * minutes": a message that asks for food only by its limits, naming no dish or
+ * cuisine. Returns the search those limits make, so code can choose a dish when
+ * the AI asks instead. Undefined when the message names anything else, or no limit.
+ */
+export function limitsOnly(text: string): LimitSearch | undefined {
+  let rest = ` ${text.toLowerCase()} `;
+  const found: LimitSearch = {};
+  const take = (pattern: RegExp, use: (match: RegExpExecArray) => void) => {
+    for (const match of rest.matchAll(pattern)) use(match);
+    rest = rest.replace(pattern, " ");
+  };
+  take(MILD_WORDS, () => (found.max_spice = 2));
+  take(SPICY_WORDS, () => (found.min_spice ??= found.max_spice === undefined ? 3 : undefined));
+  if (found.min_spice === undefined) delete found.min_spice;
+  for (const pattern of AVOIDS) {
+    take(pattern, (match) => {
+      const allergen = ALLERGEN_WORDS[match[1]!.toLowerCase()]!;
+      found.avoid_allergens = [...new Set([...(found.avoid_allergens ?? []), allergen])];
+    });
+  }
+  take(PRICE, (match) => (found.max_price = Number(match[1] ?? match[2])));
+  take(ETA, (match) => (found.max_eta_minutes = Number(match[1])));
+  take(DIET_WORDS, (match) => {
+    const word = match[1]!;
+    found.diet = word === "jain" ? "jain" : word === "eggetarian" ? (found.diet ?? "eggetarian") : found.diet === "jain" ? "jain" : "veg";
+    // Vegan is not one of Twiggy's diets: vegetarian with no dairy and no egg.
+    if (word === "vegan") found.avoid_allergens = [...new Set([...(found.avoid_allergens ?? []), "dairy", "egg"])];
+  });
+  if (Object.keys(found).length === 0) return undefined;
+  const left = rest.split(/[^\p{L}\p{N}'₹]+/u).filter((word) => word && !NOTHING_TO_SEARCH.has(word));
+  return left.length === 0 ? found : undefined;
+}

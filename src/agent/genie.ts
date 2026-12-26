@@ -12,7 +12,7 @@ import { instructions } from "./prompt";
 import type { Answer, TwiggyTools } from "./tools";
 import {
   asksForBill, asksForUsual, asksToTrack, isClearYes, mentionsCancel, quantityAsked, quantityEdit, saysWhatToGet,
-  asksToSwap, unclearItems, wantsMilder,
+  asksToSwap, limitsOnly, unclearItems, wantsMilder, type LimitSearch,
 } from "./understand";
 import { orderWaitingForYes, type Waiting } from "./waiting";
 
@@ -148,13 +148,17 @@ class Reply {
     // Run 9, D02: Groq wrote a sentence, then sent a broken tool call.
     if (attempt.failed && !attempt.ranTool) attempt = await this.run(rules, messages, text, false);
     let steps = attempt.steps;
+    // A question from the retry, kept back until code knows whether it can
+    // answer the message itself. Said only if it cannot.
+    let unsaid: UIMessageChunk[] = [];
     if (attempt.held) {
       // A message that says what to get is acted on, not asked about. If the AI
       // asked a question without even searching, the question is dropped and the
       // AI gets one more try with a firmer rule. Live failure D23.
       if (!attempt.failed && saysWhatToGet(text) && asksInsteadOfActing(finalText(steps))) {
-        attempt = await this.run(`${rules}\n\n${ACT_NOW}`, messages, text, false);
+        attempt = await this.run(`${rules}\n\n${ACT_NOW}`, messages, text, true);
         steps = [...steps, ...attempt.steps];
+        unsaid = attempt.held ?? [];
       } else {
         for (const part of attempt.held) this.writer.write(part);
       }
@@ -202,6 +206,15 @@ class Reply {
     const best =
       lastChange < 0 && saysWhatToGet(text) && !asksToSwap(text) && asksInsteadOfActing(finalText(steps)) ? firstFound(steps) : undefined;
     if (best) return this.addOffered(best, text);
+    // The message asked for food only by its limits ("jain food, gluten free") and
+    // the AI still asked what to get, sometimes twice, without a search code could
+    // use. Code searches with those limits itself and adds the best dish; the
+    // bill still waits for a yes. On 26 Dec, Groq's gpt-oss-120b asked "What would
+    // you like to order?" two times out of three on the live link.
+    const wanted =
+      lastChange < 0 && saysWhatToGet(text) && !asksToSwap(text) && asksInsteadOfActing(finalText(steps)) ? limitsOnly(text) : undefined;
+    if (wanted && (await this.searchAndAdd(wanted, text, unsaid))) return;
+    for (const part of unsaid) this.writer.write(part);
     // The AI offered to place an order but showed no bill. A "yes" must always
     // answer a bill, so code shows the cart's bill now.
     const offered = OFFERS_TO_ORDER.test(finalText(steps));
@@ -265,6 +278,17 @@ class Reply {
     if (!answer.ok) return this.say(answer.message ?? "I could not swap that.");
     this.say("I have swapped it so you can see the bill. Ask for something else to change it.");
     return this.preview();
+  }
+
+  /** Searches with the message's own limits and adds the best dish. False if nothing fits. */
+  private async searchAndAdd(input: LimitSearch, text: string, unsaid: UIMessageChunk[]): Promise<boolean> {
+    const found = await this.use("search_restaurants", input);
+    const places = found.ok ? ((found.restaurants ?? []) as { dishes: { dish_id: string }[] }[]) : [];
+    const dish = places[0]?.dishes[0]?.dish_id;
+    if (!dish) return false;
+    unsaid.length = 0; // code has an answer, so the AI's question is dropped
+    await this.addOffered(dish, text);
+    return true;
   }
 
   private async addOffered(dishId: string, text: string) {

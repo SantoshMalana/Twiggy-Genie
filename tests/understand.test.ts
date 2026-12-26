@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   asksForBill, asksForUsual, asksToTrack, isClearYes, mentionsCancel, quantityAsked, quantityEdit, saysWhatToGet,
-  unclearItems, wantsMilder,
+  limitsOnly, unclearItems, wantsMilder,
 } from "../src/agent/understand";
 
 describe("a clear yes", () => {
@@ -103,4 +103,29 @@ describe("eval run 6: a swap that must be milder", () => {
     "%j does not",
     (text) => expect(wantsMilder(text)).toBe(false),
   );
+});
+
+describe("a message made only of limits (26 Dec)", () => {
+  test("reads diet, allergies, price, time and spice", () => {
+    expect(limitsOnly("jain food, gluten free")).toEqual({ diet: "jain", avoid_allergens: ["gluten"] });
+    expect(limitsOnly("get me a light jain lunch")).toEqual({ diet: "jain" });
+    expect(limitsOnly("something spicy under 300 that arrives in 30 minutes")).toEqual({
+      min_spice: 3, max_price: 300, max_eta_minutes: 30,
+    });
+    expect(limitsOnly("a vegetarian dinner without dairy under 350")).toEqual({
+      diet: "veg", avoid_allergens: ["dairy"], max_price: 350,
+    });
+    expect(limitsOnly("something mild and veg under ₹200")).toEqual({ max_spice: 2, max_price: 200, diet: "veg" });
+    expect(limitsOnly("no peanuts, I'm vegan")).toEqual({ avoid_allergens: ["peanut", "dairy", "egg"], diet: "veg" });
+  });
+
+  test("is undefined when the message names a dish or cuisine, or gives no limit", () => {
+    for (const text of [
+      "chicken biryani for two", "chinese food, I am allergic to soy", "egg fried rice please", "a dessert under 150",
+      "kuch meetha chahiye, 150 ke andar", "mujhe ek masala dosa chahiye, zyada teekha nahi", "healthy food under 300",
+      "something nice", "I'm hungry", "make it two",
+    ]) {
+      expect(limitsOnly(text), text).toBeUndefined();
+    }
+  });
 });

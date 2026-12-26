@@ -541,6 +541,53 @@ describe("eval run 5: a message that says what to get is acted on", () => {
     expect(reply.text).toContain("What would you like");
   });
 
+  test("live, 26 Dec: the AI asked twice without searching, so code searches with the message's limits and adds the best dish", async () => {
+    const ctx = await newUser(db, { diet: "jain", allergens: ["gluten"], city: "Chennai" });
+    const model = script("What would you like to order?", "What cuisine or dish are you in the mood for?");
+    const reply = await chat(ctx, "jain food, gluten free", model);
+    expect(model.doStreamCalls).toHaveLength(2);
+    expect(reply.used).toEqual(["search_restaurants", "add_to_cart", "preview_order"]);
+    // Neither question reaches the user: code had an answer.
+    expect(reply.text).not.toContain("What would you like");
+    expect(reply.text).not.toContain("in the mood for");
+    expect(reply.text).toMatch(/Shall I place this order\?$/);
+    const cart = await viewCart(ctx);
+    expect(cart.items).toHaveLength(1);
+    expect(cart.items[0]!.listed_allergens).not.toContain("gluten");
+    expect(await orderCount(ctx.userId)).toBe(0); // the bill still waits for a yes
+  });
+
+  test("live, 26 Dec: a first search came back empty, then the AI listed dishes and asked 'which one?', so code chooses", async () => {
+    const ctx = await newUser(db, { diet: "jain", allergens: ["gluten"], city: "Chennai" });
+    const model = script(
+      [{ tool: "search_restaurants", input: { query: "Jain Bhavan" } }],
+      [{ tool: "search_restaurants", input: { diet: "jain", avoid_allergens: ["gluten"] } }],
+      "No Jain-by-name spots are open right now. Here are some gluten-free Jain-friendly options:\n\n" +
+        "**Masala Junction 18**\n- Medu Vada (Special) ₹409\n\nWhich one would you like?",
+    );
+    const reply = await chat(ctx, "jain food, gluten free", model);
+    expect(reply.used).toEqual(["search_restaurants", "search_restaurants", "search_restaurants", "add_to_cart", "preview_order"]);
+    expect(reply.text).toMatch(/Shall I place this order\?$/);
+    expect((await viewCart(ctx)).items).toHaveLength(1);
+  });
+
+  test("when the message names a dish, the AI's question stays: code does not guess a dish for it", async () => {
+    const ctx = await newUser(db, { diet: "veg", allergens: [], city: "Bengaluru" });
+    const model = script("Which restaurant would you like it from?", "Which restaurant would you like it from?");
+    const reply = await chat(ctx, "paneer tikka please", model);
+    expect(reply.used).toEqual([]);
+    expect(reply.text).toContain("Which restaurant would you like it from?");
+  });
+
+  test("when nothing fits the message's limits, the AI's question is said after code's empty search", async () => {
+    const ctx = await newUser(db, { diet: "jain", allergens: ["gluten"], city: "Chennai" });
+    const model = script("What would you like?", "What would you like to have?");
+    const reply = await chat(ctx, "jain food under 10", model);
+    expect(reply.used).toEqual(["search_restaurants"]);
+    expect(reply.text).toContain("What would you like to have?");
+    expect((await viewCart(ctx)).items ?? []).toHaveLength(0);
+  });
+
   test("live failure D16 (run 8): 'Which would you like to start with?' after a list also gets the first dish it named", async () => {
     const ctx = await newUser(db, { diet: "jain", allergens: ["gluten"], city: "Hyderabad" });
     const model = script(
